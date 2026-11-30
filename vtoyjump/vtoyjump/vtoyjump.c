@@ -3017,6 +3017,7 @@ int real_main(int argc, char **argv)
     STARTUPINFOA Si;
     PROCESS_INFORMATION Pi;
 
+    Log("### CUSTOM BUILD TEST 30202026 ###");
     Log("#### real_main #### argc = %d", argc);
     Log("program full path: <%s>", g_prog_full_path);
     Log("program dir: <%s>", g_prog_dir);
