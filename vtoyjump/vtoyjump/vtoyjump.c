@@ -2343,7 +2343,8 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
 
     Log("Starting MBR check on PhysicalDrive%d", DiskNum);
 
-    sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskNum);
+    sprintf_s(PhyPath, sizeof(PhyPath),
+        "\\\\.\\PhysicalDrive%d", DiskNum);
 
     Handle = CreateFileA(
         PhyPath,
@@ -2357,14 +2358,16 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
 
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
+        Log("Could not open the disk<%s>, error:%u",
+            PhyPath, GetLastError());
         return FALSE;
     }
 
-    if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL) ||
-        dwSize != sizeof(SectorBuf))
+    if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf),
+        &dwSize, NULL) || dwSize != sizeof(SectorBuf))
     {
-        Log("ReadFile failed, dwSize:%u error:%u", dwSize, GetLastError());
+        Log("ReadFile failed, dwSize:%u error:%u",
+            dwSize, GetLastError());
         CloseHandle(Handle);
         return FALSE;
     }
@@ -2372,6 +2375,23 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
     Log("MBR read successful, size:%u", dwSize);
 
     CloseHandle(Handle);
+
+    // DEBUG: MBR imza bilgileri
+    Log("CheckVentoyDisk PhysicalDrive:%u", DiskNum);
+
+    Log("Read size:%u", dwSize);
+
+    Log("MBR signature actual: %02X %02X %02X %02X %02X %02X %02X %02X",
+        SectorBuf[0x190],
+        SectorBuf[0x191],
+        SectorBuf[0x192],
+        SectorBuf[0x193],
+        SectorBuf[0x194],
+        SectorBuf[0x195],
+        SectorBuf[0x196],
+        SectorBuf[0x197]);
+
+    Log("MBR signature expected: 56 54 00 47 65 00 48 44");
 
     Log("Starting MBR comparison");
 
