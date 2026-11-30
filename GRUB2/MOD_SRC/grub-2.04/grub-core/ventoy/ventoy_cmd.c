@@ -3107,7 +3107,10 @@ fail:
     VENTOY_CMD_RETURN(GRUB_ERR_NONE);
 }
 
-int ventoy_get_disk_guid(const char *filename, grub_uint8_t *guid, grub_uint8_t *signature)
+int ventoy_get_disk_guid(
+    const char *filename,
+    grub_uint8_t *guid,
+    grub_uint8_t *signature)
 {
     grub_disk_t disk;
     char *device_name;
@@ -3121,12 +3124,14 @@ int ventoy_get_disk_guid(const char *filename, grub_uint8_t *guid, grub_uint8_t 
     }
 
     pos = device_name;
+
     if (pos[0] == '(')
     {
         pos++;
     }
 
     pos2 = grub_strstr(pos, ",");
+
     if (!pos2)
     {
         pos2 = grub_strstr(pos, ")");
@@ -3138,18 +3143,25 @@ int ventoy_get_disk_guid(const char *filename, grub_uint8_t *guid, grub_uint8_t 
     }
 
     disk = grub_disk_open(pos);
+
     if (disk)
     {
-        grub_disk_read(disk, 0, 0x180, 16, guid);
-        grub_disk_read(disk, 0, 0x1b8, 4, signature);
+        // Özel MBR UUID alanı: 0x1A8-0x1B7
+        grub_disk_read(disk, 0, 0x1A8, 16, guid);
+
+        // Özel MBR verisi: 0x1B8-0x1BB
+        grub_disk_read(disk, 0, 0x1B8, 4, signature);
+
         grub_disk_close(disk);
     }
     else
     {
+        grub_free(device_name);
         return 1;
     }
 
     grub_free(device_name);
+
     return 0;
 }
 
@@ -3158,6 +3170,7 @@ grub_uint32_t ventoy_get_iso_boot_catlog(grub_file_t file)
     eltorito_descriptor desc;
 
     grub_memset(&desc, 0, sizeof(desc));
+
     grub_file_seek(file, 17 * 2048);
     grub_file_read(file, &desc, sizeof(desc));
 
@@ -3167,7 +3180,8 @@ grub_uint32_t ventoy_get_iso_boot_catlog(grub_file_t file)
     }
 
     if (grub_strncmp((char *)desc.id, "CD001", 5) != 0 ||
-        grub_strncmp((char *)desc.system_id, "EL TORITO SPECIFICATION", 23) != 0)
+        grub_strncmp((char *)desc.system_id,
+            "EL TORITO SPECIFICATION", 23) != 0)
     {
         return 0;
     }
