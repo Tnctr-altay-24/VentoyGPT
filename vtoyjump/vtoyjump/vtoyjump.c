@@ -2688,6 +2688,39 @@ static int VentoyHook(ventoy_os_param *param)
     CHAR IsoPath[MAX_PATH];
     CHAR VTLRIPath[MAX_PATH];
 
+    Log("######## CUSTOM BUILD TEST 20261201 ########");
+    Log("DEBUG UUID 0x1A8:");
+
+    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
+        DebugSector[0x1A8], DebugSector[0x1A9],
+        DebugSector[0x1AA], DebugSector[0x1AB],
+        DebugSector[0x1AC], DebugSector[0x1AD],
+        DebugSector[0x1AE], DebugSector[0x1AF]);
+
+    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
+        DebugSector[0x1B0], DebugSector[0x1B1],
+        DebugSector[0x1B2], DebugSector[0x1B3],
+        DebugSector[0x1B4], DebugSector[0x1B5],
+        DebugSector[0x1B6], DebugSector[0x1B7]);
+
+    Log("DEBUG MBR signature at 0x190:");
+
+    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
+        DebugSector[0x190], DebugSector[0x191],
+        DebugSector[0x192], DebugSector[0x193],
+        DebugSector[0x194], DebugSector[0x195],
+        DebugSector[0x196], DebugSector[0x197]);
+
+    Log("DEBUG MBR custom data:");
+
+    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
+        DebugSector[0x1B8], DebugSector[0x1B9],
+        DebugSector[0x1BA], DebugSector[0x1BB],
+        DebugSector[0x1BC], DebugSector[0x1BD],
+        DebugSector[0x1BE], DebugSector[0x1BF]);
+
+    Log("DEBUG MBR end:%02X %02X",
+        DebugSector[0x1FE], DebugSector[0x1FF]);
     Log("VentoyHook Path:<%s>", param->vtoy_img_path);
 
     if (IsUTF8Encode(param->vtoy_img_path))
