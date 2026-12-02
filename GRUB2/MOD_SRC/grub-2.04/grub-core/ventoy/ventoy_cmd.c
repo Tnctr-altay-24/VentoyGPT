@@ -645,87 +645,125 @@ static int ventoy_check_official_device(grub_device_t dev)
         return ventoy_set_check_result(4 | 0x1000, "VTOYEFI partition is not FAT filesystem");
     }
 
-    partition = dev->disk->partition;
+        partition = dev->disk->partition;
     if ((partition->number == 0 && partition->start != 2048) ||
-		(partition->number == 2 && partition->start != 482799206))
+        (partition->number == 2 && partition->start != 482799206))
     {
-        return ventoy_set_check_result(5, "The Ventoy partition does not start at the correct point.");
+        grub_file_close(file);
+        return ventoy_set_check_result(
+            5, "The Ventoy partition does not start at the correct point.");
     }
 
     if (workaround)
     {
-    	if (grub_strncmp(g_ventoy_part_info->Head.Signature, "EFI PART", 8) == 0)
-    	{
-        	ventoy_gpt_part_tbl *PartTbl = g_ventoy_part_info->PartTbl;
-        	if (PartTbl[3].StartLBA != PartTbl[2].LastLBA + 1 ||
-            	(PartTbl[3].LastLBA + 1 - PartTbl[3].StartLBA) != 4202988)
-        	{
-            	grub_file_close(file);
-            	return ventoy_set_check_result(6, "Disk partition layout check failed.");
-        	}
-    	}
-    	else
-    	{
-        	ventoy_part_table *PartTbl = g_ventoy_part_info->MBR.PartTbl;
-        	if (PartTbl[3].StartSectorId != PartTbl[2].StartSectorId + PartTbl[2].SectorCount ||
-            	PartTbl[3].SectorCount != 4202988)
-        	{
-            	grub_file_close(file);
-            	return ventoy_set_check_result(6, "Disk partition layout check failed.");
-        	}
-   	 	}
-	}
-	else
-  	{
-      	offset = partition->start + partition->len;
-      	partition = file->device->disk->partition;
-      	if ((partition->number != 3) || (partition->len != 4202988) || (offset != partition->start))
-    	{
-        	grub_file_close(file);
-        	return ventoy_set_check_result(7, "Disk partition layout check failed.");
-    	}
-  	}
+        if (grub_strncmp(g_ventoy_part_info->Head.Signature, "EFI PART", 8) == 0)
+        {
+            ventoy_gpt_part_tbl *PartTbl = g_ventoy_part_info->PartTbl;
 
-	grub_file_close(file);
+            if (PartTbl[2].LastLBA == ~(grub_uint64_t) 0 ||
+                PartTbl[3].StartLBA != PartTbl[2].LastLBA + 1 ||
+                PartTbl[3].LastLBA < PartTbl[3].StartLBA ||
+                PartTbl[3].LastLBA - PartTbl[3].StartLBA + 1 != 4202988)
+            {
+                grub_file_close(file);
+                return ventoy_set_check_result(
+                    6, "Disk partition layout check failed.");
+            }
+        }
+        else
+        {
+            ventoy_part_table *PartTbl = g_ventoy_part_info->MBR.PartTbl;
+            grub_uint64_t part3_end;
+
+            /* MBR girişleri [2] ve [3], sırasıyla 3. ve 4. partition'dır. */
+            part3_end = (grub_uint64_t) PartTbl[2].StartSectorId
+                      + (grub_uint64_t) PartTbl[2].SectorCount;
+
+            if ((grub_uint64_t) PartTbl[3].StartSectorId != part3_end ||
+                PartTbl[3].SectorCount != 4202988)
+            {
+                grub_file_close(file);
+                return ventoy_set_check_result(
+                    6, "Disk partition layout check failed.");
+            }
+        }
+    }
+    else
+    {
+        grub_uint64_t expected_start;
+
+        if (!file->device || !file->device->disk ||
+            !file->device->disk->partition)
+        {
+            grub_file_close(file);
+            return ventoy_set_check_result(7, "Disk partition layout check failed.");
+        }
+
+        expected_start = (grub_uint64_t) partition->start
+                       + (grub_uint64_t) partition->len;
+
+        partition = file->device->disk->partition;
+        if (partition->number != 3 ||
+            partition->len != 4202988 ||
+            partition->start != expected_start)
+        {
+            grub_file_close(file);
+            return ventoy_set_check_result(
+                7, "Disk partition layout check failed.");
+        }
+    }
+
+    grub_file_close(file);
+    file = NULL;
 
     if (workaround == 0)
-	{
-    	grub_snprintf(devname, sizeof(devname), "%s,4", dev->disk->name);
-    	dev2 = grub_device_open(devname);
-    	if (!dev2)
-    	{
-        	return ventoy_set_check_result(8, "Disk open failed");
-    	}
+    {
+        grub_snprintf(devname, sizeof(devname), "%s,4", dev->disk->name);
+        dev2 = grub_device_open(devname);
+        if (!dev2)
+        {
+            return ventoy_set_check_result(8, "Disk open failed");
+        }
 
-    	fs = grub_fs_probe(dev2);
-    	if (!fs)
-    	{
-        	grub_device_close(dev2);
-        	return ventoy_set_check_result(9, "FS probe failed");
-    	}
+        fs = grub_fs_probe(dev2);
+        if (!fs || !fs->fs_label)
+        {
+            grub_device_close(dev2);
+            return ventoy_set_check_result(9, "FS probe or label lookup failed");
+        }
 
-    	fs->fs_label(dev2, &label);
-    	if ((!label) || grub_strncmp("VTOYEFI", label, 7))
-    	{
-        	grub_device_close(dev2);
-        	return ventoy_set_check_result(10, "Partition name is not VTOYEFI");
-    	}
+        if (fs->fs_label(dev2, &label) != GRUB_ERR_NONE ||
+            !label ||
+            grub_strcmp(label, "VTOYEFI") != 0)
+        {
+            grub_free(label);
+            grub_device_close(dev2);
+            return ventoy_set_check_result(
+                10, "Partition name is not VTOYEFI");
+        }
 
-    	grub_device_close(dev2);
-	}
+        grub_free(label);
+        label = NULL;
+        grub_device_close(dev2);
+    }
 
-	/* MBR check */
+    /* MBR check */
     disk = grub_disk_open(dev->disk->name);
     if (!disk)
     {
         return ventoy_set_check_result(11, "Disk open failed");
     }
 
-    grub_memset(mbr, 0, 512);
-    grub_disk_read(disk, 0, 0, 512, mbr);
+    grub_memset(mbr, 0, sizeof(mbr));
+    if (grub_disk_read(disk, 0, 0, sizeof(mbr), mbr) != GRUB_ERR_NONE)
+    {
+        grub_disk_close(disk);
+        return ventoy_set_check_result(11, "Disk read failed");
+    }
     grub_disk_close(disk);
 
-    if (grub_memcmp(g_check_mbr_data, mbr, 0x1B8) || grub_memcmp(g_check_mbr_data + 0x1B8, mbr + 0x1B8, 16) ||
+    if (grub_memcmp(g_check_mbr_data, mbr, 0x1B8) ||
+        grub_memcmp(g_check_mbr_data + 0x1B8, mbr + 0x1B8, 16) ||
         grub_memcmp(g_check_mbr_data + 0x1FE, mbr + 0x1FE, 2))
     {
         return ventoy_set_check_result(12, "MBR check failed");
