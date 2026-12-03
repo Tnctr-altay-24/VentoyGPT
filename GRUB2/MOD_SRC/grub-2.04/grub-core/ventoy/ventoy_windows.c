@@ -1165,7 +1165,8 @@ static int ventoy_update_before_chain(ventoy_os_param *param, char *isopath)
 
     grub_printf("====================================\n");
 
-    grub_millisleep(3000);
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
 
     for (node = g_wim_patch_head; node; node = node->next)
     {
@@ -2158,7 +2159,9 @@ grub_err_t ventoy_cmd_windows_chain_data(grub_extcmd_context_t ctxt, int argc, c
     debug("VTOY DIAG: file name <%s>\n", file->name);
     debug("VTOY DIAG: file vlnk=%d\n", file->vlnk);
     debug("VTOY DIAG: disk id=%s\n", file->device->disk->id);
-    grub_millisleep(10000);
+    
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
 
     isosize = file->size;
 
@@ -2236,7 +2239,8 @@ grub_printf("vtoy_iso_part: %s\n", grub_env_get("vtoy_iso_part"));
 grub_printf("vtoy_efi_part: %s\n", grub_env_get("vtoy_efi_part"));
 grub_printf("======================================\n");
 
-grub_millisleep(10000);
+grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
 
 ventoy_fill_os_param(file, &(chain->os_param));
 
@@ -2253,10 +2257,11 @@ grub_printf("reserved[7..10] = %02X %02X %02X %02X\n",
 
 grub_printf("==========================================\n");
 
-grub_millisleep(10000);
-
 grub_printf("VTOY DIAG unknown_image = %d\n", unknown_image);
 grub_printf("VTOY DIAG before update call\n");
+
+grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
 
 if (0 == unknown_image)
 {
@@ -2284,7 +2289,8 @@ grub_printf("reserved[7..10] = %02X %02X %02X %02X\n",
 
 grub_printf("============================================\n");
 
-grub_millisleep(10000);
+grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
 
 /* part 2: chain head */
 disk = file->device->disk;
