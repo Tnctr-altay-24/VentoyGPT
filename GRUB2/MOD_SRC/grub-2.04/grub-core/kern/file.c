@@ -186,35 +186,78 @@ int grub_file_add_vlnk(const char *src, const char *dst)
     return 1;
 }
 
+
 const char *grub_file_get_vlnk(const char *name, int *vlnk)
 {
     int len;
+    int suffix;
+    int key;
     grub_vlnk *node = g_vlnk_list;
 
     len = grub_strlen(name);
 
-    if (!grub_file_is_vlnk_suffix(name, len))
+    suffix = grub_file_is_vlnk_suffix(name, len);
+
+    grub_printf("\n========== GET VLNK DIAG ==========\n");
+
+    grub_printf("name       = <%s>\n", name);
+    grub_printf("name len   = %d\n", len);
+    grub_printf("suffix     = %d\n", suffix);
+
+    grub_printf("fake src   = <%s>\n", g_vtoy_vlnk.src);
+    grub_printf("fake dst   = <%s>\n", g_vtoy_vlnk.dst);
+    grub_printf("fake len   = %d\n", g_vtoy_vlnk.srclen);
+
+    grub_printf("vlnk input = %d\n", vlnk ? *vlnk : -1);
+
+    grub_printf("===================================\n");
+
+    grub_printf("\nPress ENTER to continue...\n");
+
+    while (1)
     {
+        key = grub_getkey();
+
+        if (key == '\n' || key == '\r')
+            break;
+    }
+
+    if (!suffix)
+    {
+        grub_printf("VLNK RESULT: suffix rejected\n");
         return name;
     }
 
-    if (len == g_vtoy_vlnk.srclen && grub_strcmp(name, g_vtoy_vlnk.src) == 0)
+    if (len == g_vtoy_vlnk.srclen &&
+        grub_strcmp(name, g_vtoy_vlnk.src) == 0)
     {
         if (vlnk)
             *vlnk = 1;
-        return g_vtoy_vlnk.dst; 
+
+        grub_printf("VLNK RESULT: FAKE MATCH\n");
+        grub_printf("VLNK DST: <%s>\n", g_vtoy_vlnk.dst);
+
+        return g_vtoy_vlnk.dst;
     }
-    
+
     while (node)
     {
-        if (node->srclen == len && grub_strcmp(name, node->src) == 0)
+        if (node->srclen == len &&
+            grub_strcmp(name, node->src) == 0)
         {
             if (vlnk)
                 *vlnk = 1;
+
+            grub_printf("VLNK RESULT: LIST MATCH\n");
+            grub_printf("VLNK DST: <%s>\n", node->dst);
+
             return node->dst;
         }
+
         node = node->next;
     }
+
+    grub_printf("VLNK RESULT: NO MATCH\n");
 
     return name;
 }
