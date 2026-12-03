@@ -1152,6 +1152,21 @@ static int ventoy_update_before_chain(ventoy_os_param *param, char *isopath)
     wim_patch *node = NULL;
     wim_tail *wim_data = NULL;
 
+    grub_printf("\n========== VTOY FINAL DIAG ==========\n");
+
+    grub_printf("reserved[6] = %u\n",
+        param->vtoy_reserved[6]);
+
+    grub_printf("reserved[7..10] = %02X %02X %02X %02X\n",
+        param->vtoy_reserved[7],
+        param->vtoy_reserved[8],
+        param->vtoy_reserved[9],
+        param->vtoy_reserved[10]);
+
+    grub_printf("====================================\n");
+
+    grub_millisleep(3000);
+
     for (node = g_wim_patch_head; node; node = node->next)
     {
         if (0 == node->valid)
