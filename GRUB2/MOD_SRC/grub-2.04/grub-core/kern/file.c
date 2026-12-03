@@ -186,12 +186,10 @@ int grub_file_add_vlnk(const char *src, const char *dst)
     return 1;
 }
 
-
 const char *grub_file_get_vlnk(const char *name, int *vlnk)
 {
     int len;
     int suffix;
-    int key;
     grub_vlnk *node = g_vlnk_list;
 
     len = grub_strlen(name);
@@ -212,15 +210,8 @@ const char *grub_file_get_vlnk(const char *name, int *vlnk)
 
     grub_printf("===================================\n");
 
-    grub_printf("\nPress ENTER to continue...\n");
-
-    while (1)
-    {
-        key = grub_getkey();
-
-        if (key == '\n' || key == '\r')
-            break;
-    }
+    grub_printf("Waiting 5 seconds...\n");
+    grub_millisleep(5000);
 
     if (!suffix)
     {
