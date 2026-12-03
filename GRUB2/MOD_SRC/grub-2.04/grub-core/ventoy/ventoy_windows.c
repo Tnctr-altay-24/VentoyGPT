@@ -2138,6 +2138,12 @@ grub_err_t ventoy_cmd_windows_chain_data(grub_extcmd_context_t ctxt, int argc, c
     {
         return 1;
     }
+    debug("VTOY DIAG: ISO path <%s>\n", args[0]);
+    debug("VTOY DIAG: g_iso_path <%s>\n", g_iso_path);
+    debug("VTOY DIAG: file name <%s>\n", file->name);
+    debug("VTOY DIAG: file vlnk=%d\n", file->vlnk);
+    debug("VTOY DIAG: disk id=%s\n", file->device->disk->id);
+    grub_millisleep(10000);
 
     isosize = file->size;
 
@@ -2205,21 +2211,62 @@ grub_err_t ventoy_cmd_windows_chain_data(grub_extcmd_context_t ctxt, int argc, c
     grub_memset(chain, 0, sizeof(ventoy_chain_head));
 
     /* part 1: os parameter */
-    g_ventoy_chain_type = ventoy_chain_windows;
-    ventoy_fill_os_param(file, &(chain->os_param));
+g_ventoy_chain_type = ventoy_chain_windows;
 
-    if (0 == unknown_image)
-    {
-        ventoy_update_before_chain(&(chain->os_param), args[0]);
-    }
+grub_printf("\n========== VTOY DIAG BEFORE ==========\n");
+grub_printf("ISO path: %s\n", args[0]);
+grub_printf("file->vlnk: %d\n", file->vlnk);
+grub_printf("vtoy_path: %s\n", grub_env_get("vtoy_path"));
+grub_printf("vtoy_iso_part: %s\n", grub_env_get("vtoy_iso_part"));
+grub_printf("vtoy_efi_part: %s\n", grub_env_get("vtoy_efi_part"));
+grub_printf("======================================\n");
 
-    /* part 2: chain head */
-    disk = file->device->disk;
-    chain->disk_drive = disk->id;
-    chain->disk_sector_size = (1 << disk->log_sector_size);
-    chain->real_img_size_in_bytes = file->size;
-    chain->virt_img_size_in_bytes = (file->size + 2047) / 2048 * 2048;
-    chain->boot_catalog = boot_catlog;
+grub_millisleep(10000);
+
+ventoy_fill_os_param(file, &(chain->os_param));
+
+grub_printf("\n========== VTOY DIAG AFTER FILL ==========\n");
+
+grub_printf("reserved[6] = %u\n",
+    chain->os_param.vtoy_reserved[6]);
+
+grub_printf("reserved[7..10] = %02X %02X %02X %02X\n",
+    chain->os_param.vtoy_reserved[7],
+    chain->os_param.vtoy_reserved[8],
+    chain->os_param.vtoy_reserved[9],
+    chain->os_param.vtoy_reserved[10]);
+
+grub_printf("==========================================\n");
+
+grub_millisleep(10000);
+
+if (0 == unknown_image)
+{
+    ventoy_update_before_chain(&(chain->os_param), args[0]);
+}
+
+grub_printf("\n========== VTOY DIAG AFTER UPDATE ==========\n");
+
+grub_printf("reserved[6] = %u\n",
+    chain->os_param.vtoy_reserved[6]);
+
+grub_printf("reserved[7..10] = %02X %02X %02X %02X\n",
+    chain->os_param.vtoy_reserved[7],
+    chain->os_param.vtoy_reserved[8],
+    chain->os_param.vtoy_reserved[9],
+    chain->os_param.vtoy_reserved[10]);
+
+grub_printf("============================================\n");
+
+grub_millisleep(10000);
+
+/* part 2: chain head */
+disk = file->device->disk;
+chain->disk_drive = disk->id;
+chain->disk_sector_size = (1 << disk->log_sector_size);
+chain->real_img_size_in_bytes = file->size;
+chain->virt_img_size_in_bytes = (file->size + 2047) / 2048 * 2048;
+chain->boot_catalog = boot_catlog;
 
     if (!ventoy_is_efi_os())
     {
