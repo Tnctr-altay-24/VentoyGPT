@@ -210,9 +210,6 @@ const char *grub_file_get_vlnk(const char *name, int *vlnk)
 
     grub_printf("===================================\n");
 
-    grub_printf("Waiting 5 seconds...\n");
-    grub_millisleep(5000);
-
     if (!suffix)
     {
         grub_printf("VLNK RESULT: suffix rejected\n");
