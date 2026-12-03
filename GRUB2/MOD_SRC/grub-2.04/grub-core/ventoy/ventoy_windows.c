@@ -2255,9 +2255,20 @@ grub_printf("==========================================\n");
 
 grub_millisleep(10000);
 
+grub_printf("VTOY DIAG unknown_image = %d\n", unknown_image);
+grub_printf("VTOY DIAG before update call\n");
+
 if (0 == unknown_image)
 {
+    grub_printf("VTOY DIAG entering update function\n");
+
     ventoy_update_before_chain(&(chain->os_param), args[0]);
+
+    grub_printf("VTOY DIAG returned from update function\n");
+}
+else
+{
+    grub_printf("VTOY DIAG update function SKIPPED\n");
 }
 
 grub_printf("\n========== VTOY DIAG AFTER UPDATE ==========\n");
