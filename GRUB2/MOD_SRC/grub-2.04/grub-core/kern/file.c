@@ -25,6 +25,7 @@
 #include <grub/fs.h>
 #include <grub/device.h>
 #include <grub/i18n.h>
+#include <grub/term.h>
 
 void (*EXPORT_VAR (grub_grubnet_fini)) (void);
 
@@ -190,6 +191,7 @@ const char *grub_file_get_vlnk(const char *name, int *vlnk)
 {
     int len;
     int suffix;
+    int key;
     grub_vlnk *node = g_vlnk_list;
 
     len = grub_strlen(name);
@@ -209,6 +211,16 @@ const char *grub_file_get_vlnk(const char *name, int *vlnk)
     grub_printf("vlnk input = %d\n", vlnk ? *vlnk : -1);
 
     grub_printf("===================================\n");
+
+    grub_printf("\nPress ENTER to continue...\n");
+
+    while (1)
+    {
+        key = grub_getkey();
+
+        if (key == '\n' || key == '\r')
+            break;
+    }
 
     if (!suffix)
     {
