@@ -271,6 +271,13 @@ const char *grub_file_get_vlnk(const char *name, int *vlnk)
 grub_file_t
 grub_file_open (const char *name, enum grub_file_type type)
 {
+    grub_printf("\n========== ENTER GRUB_FILE_OPEN ==========\n");
+
+    grub_printf("name = <%s>\n", name);
+
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
+
   int vlnk = 0;
   grub_device_t device = 0;
   grub_file_t file = 0, last_file = 0;
