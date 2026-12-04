@@ -2139,7 +2139,7 @@ grub_err_t ventoy_cmd_windows_chain_data(grub_extcmd_context_t ctxt, int argc, c
         grub_printf("ventoy not ready\n");
         return 1;
     }
-
+    
     if (0 == ventoy_compatible && g_wim_valid_patch_count == 0)
     {
         unknown_image = 1;
@@ -2150,15 +2150,37 @@ grub_err_t ventoy_cmd_windows_chain_data(grub_extcmd_context_t ctxt, int argc, c
     }
 
     file = ventoy_grub_file_open(VENTOY_FILE_TYPE, "%s", args[0]);
+
     if (!file)
     {
+        grub_printf("Windows chain: file open FAILED\n");
+        grub_getkey();
         return 1;
     }
+
+    grub_printf("\n====== WINDOWS CHAIN FILE DIAG ======\n");
+
+    grub_printf("args[0] = <%s>\n", args[0]);
+    grub_printf("file name = <%s>\n", file->name);
+    grub_printf("file vlnk = %d\n", file->vlnk);
+
+    grub_printf("file size = %llu\n",
+        (unsigned long long)file->size);
+
+    grub_printf("disk name = <%s>\n",
+        file->device->disk->name);
+
+    grub_printf("disk id = 0x%lX\n",
+        file->device->disk->id);
+
+    grub_printf("g_iso_path = <%s>\n", g_iso_path);
+
     debug("VTOY DIAG: ISO path <%s>\n", args[0]);
     debug("VTOY DIAG: g_iso_path <%s>\n", g_iso_path);
     debug("VTOY DIAG: file name <%s>\n", file->name);
     debug("VTOY DIAG: file vlnk=%d\n", file->vlnk);
-    debug("VTOY DIAG: disk id=%s\n", file->device->disk->id);
+    grub_printf("VTOY DIAG: disk id=0x%lX\n",
+        file->device->disk->id);
     
     grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
     grub_getkey();
