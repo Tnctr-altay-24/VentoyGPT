@@ -3132,6 +3132,7 @@ fail:
     VENTOY_CMD_RETURN(GRUB_ERR_NONE);
 }
 
+
 int ventoy_get_disk_guid(
     const char *filename,
     grub_uint8_t *guid,
@@ -3188,20 +3189,40 @@ int ventoy_get_disk_guid(
 
         grub_printf("Reading MBR GUID area...\n");
 
-        grub_disk_read(disk, 0, 0x1A8, 16, guid);
-
-        grub_printf("GUID bytes = ");
-        for (i = 0; i < 16; i++)
-            grub_printf("%02X ", guid[i]);
-        grub_printf("\n");
+        if (grub_disk_read(disk, 0, 0x1A8, 16, guid))
+        {
+            grub_printf("GUID READ FAILED\n");
+        }
+        else
+        {
+            grub_printf("GUID READ SUCCESS\n");
+        }
 
         grub_printf("Reading MBR signature area...\n");
 
-        grub_disk_read(disk, 0, 0x1B8, 4, signature);
+        if (grub_disk_read(disk, 0, 0x1B8, 4, signature))
+        {
+            grub_printf("SIGNATURE READ FAILED\n");
+        }
+        else
+        {
+            grub_printf("SIGNATURE READ SUCCESS\n");
+        }
 
-        grub_printf("Signature bytes = ");
+        grub_printf("\nGUID bytes = ");
+
+        for (i = 0; i < 16; i++)
+        {
+            grub_printf("%02X ", guid[i]);
+        }
+
+        grub_printf("\nSignature bytes = ");
+
         for (i = 0; i < 4; i++)
+        {
             grub_printf("%02X ", signature[i]);
+        }
+
         grub_printf("\n");
 
         grub_disk_close(disk);
