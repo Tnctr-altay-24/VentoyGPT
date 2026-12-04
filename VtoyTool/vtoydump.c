@@ -404,7 +404,6 @@ static int vtoy_printf_fs(ventoy_os_param *param)
     return 0;
 }
 
-
 static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
 {
     int cnt = 0;
@@ -418,10 +417,6 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
         0x00, 0x00, 0x00, 0x00,
         0x02, 0x00, 0xEE, 0xFE,
         0x7F, 0x80, 0x01, 0x00
-    };
-
-    static const uint8_t MbrEnd[2] = {
-        0x55, 0xAA
     };
 
     memcpy(disk_sig, param->vtoy_reserved + 7, 4);
@@ -445,7 +440,6 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
 
             if (read(fd, mbr, sizeof(mbr)) != sizeof(mbr))
             {
-                debug("MBR read failed /dev/%s\n", diskname);
                 close(fd);
                 fd = -1;
                 goto out;
@@ -454,54 +448,22 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
             close(fd);
             fd = -1;
 
-            debug("MBR read successful: /dev/%s\n", diskname);
-
-            if (memcmp(mbr, g_check_mbr_data, 0x1B8) == 0)
-            {
-                debug("MBR HEAD comparison successful\n");
-            }
-            else
-            {
-                debug("MBR HEAD comparison failed\n");
+            if (memcmp(mbr, g_check_mbr_data, 0x30) != 0)
                 goto out;
-            }
 
-            if (memcmp(mbr + 0x1B8, MbrTail, sizeof(MbrTail)) == 0)
-            {
-                debug("MBR TAIL comparison successful\n");
-            }
-            else
-            {
-                debug("MBR TAIL comparison failed\n");
+            if (memcmp(mbr + 0x1B0, MbrTail, 16) != 0)
                 goto out;
-            }
-
-            if (memcmp(mbr + 0x1FE, MbrEnd, sizeof(MbrEnd)) == 0)
-            {
-                debug("MBR END comparison successful\n");
-            }
-            else
-            {
-                debug("MBR END comparison failed\n");
-                goto out;
-            }
 
             debug("Custom MBR check successful: /dev/%s\n", diskname);
 
             printf("/dev/%s", diskname);
             return 0;
         }
-        else
-        {
-            debug("Disk open failed /dev/%s\n", diskname);
-        }
     }
 
 out:
     if (fd >= 0)
-    {
         close(fd);
-    }
 
     debug("find count=%d\n", cnt);
     printf("unknown");
