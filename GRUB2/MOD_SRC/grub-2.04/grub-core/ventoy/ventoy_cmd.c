@@ -585,7 +585,8 @@ static int ventoy_set_check_result(int ret, const char *msg)
 
 static int ventoy_check_official_device(grub_device_t dev)
 {
-    int workaround = 0;
+    int i;
+	int workaround = 0;
     grub_file_t file;
     grub_uint64_t offset;
     char devname[64];
