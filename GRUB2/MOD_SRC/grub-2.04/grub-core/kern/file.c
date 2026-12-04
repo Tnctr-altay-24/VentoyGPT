@@ -194,6 +194,12 @@ const char *grub_file_get_vlnk(const char *name, int *vlnk)
     int key;
     grub_vlnk *node = g_vlnk_list;
 
+    grub_printf("\n!!! GRUB_FILE_GET_VLNK CALLED !!!\n");
+    grub_printf("name = <%s>\n", name);
+
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
+
     len = grub_strlen(name);
 
     suffix = grub_file_is_vlnk_suffix(name, len);
