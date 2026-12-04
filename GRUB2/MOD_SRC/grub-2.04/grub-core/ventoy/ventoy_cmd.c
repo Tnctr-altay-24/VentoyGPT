@@ -3141,53 +3141,90 @@ int ventoy_get_disk_guid(
     char *device_name;
     char *pos;
     char *pos2;
+    int i;
+
+    grub_printf("\n====== GET DISK GUID DIAG ======\n");
+    grub_printf("filename = <%s>\n", filename);
 
     device_name = grub_file_get_device_name(filename);
+
     if (!device_name)
     {
-        return 1;
+        grub_printf("ERROR: device_name NULL\n");
+        goto fail;
     }
+
+    grub_printf("device_name = <%s>\n", device_name);
 
     pos = device_name;
 
     if (pos[0] == '(')
-    {
         pos++;
-    }
 
-    pos2 = grub_strstr(pos, ",");
+    pos2 = grub_strchr(pos, ',');
 
     if (!pos2)
-    {
-        pos2 = grub_strstr(pos, ")");
-    }
+        pos2 = grub_strchr(pos, ')');
 
     if (pos2)
-    {
         *pos2 = 0;
-    }
+
+    grub_printf("physical disk name = <%s>\n", pos);
 
     disk = grub_disk_open(pos);
 
     if (disk)
     {
-        // Özel MBR UUID alanı: 0x1A8-0x1B7
+        grub_printf("disk opened successfully\n");
+        grub_printf("disk name = <%s>\n", disk->name);
+        grub_printf("disk id = 0x%lX\n", disk->id);
+        grub_printf("sector size = %u\n",
+            (1 << disk->log_sector_size));
+        grub_printf("total sectors = %llu\n",
+            (unsigned long long)disk->total_sectors);
+
+        grub_memset(guid, 0, 16);
+        grub_memset(signature, 0, 4);
+
+        grub_printf("Reading MBR GUID area...\n");
+
         grub_disk_read(disk, 0, 0x1A8, 16, guid);
 
-        // Özel MBR verisi: 0x1B8-0x1BB
+        grub_printf("GUID bytes = ");
+        for (i = 0; i < 16; i++)
+            grub_printf("%02X ", guid[i]);
+        grub_printf("\n");
+
+        grub_printf("Reading MBR signature area...\n");
+
         grub_disk_read(disk, 0, 0x1B8, 4, signature);
+
+        grub_printf("Signature bytes = ");
+        for (i = 0; i < 4; i++)
+            grub_printf("%02X ", signature[i]);
+        grub_printf("\n");
 
         grub_disk_close(disk);
     }
     else
     {
+        grub_printf("ERROR: grub_disk_open FAILED\n");
         grub_free(device_name);
-        return 1;
+        goto fail;
     }
 
     grub_free(device_name);
 
+    grub_printf("================================\n");
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
+
     return 0;
+
+fail:
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
+    return 1;
 }
 
 grub_uint32_t ventoy_get_iso_boot_catlog(grub_file_t file)
