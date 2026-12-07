@@ -734,24 +734,33 @@ grub_printf("====================================\n");
 grub_printf("MBR sector size : 512 bytes\n");
 grub_printf("Disk name       : <%s>\n", disk->name);
 
-grub_printf("\nDEBUG TEST 2\n");
+grub_printf("\n========================================\n");
+grub_printf("FULL MBR BUFFER DUMP\n");
+grub_printf("========================================\n");
 
-grub_printf("BYTE 0   = %u\n", (unsigned int)mbr[0]);
-grub_printf("BYTE 1   = %u\n", (unsigned int)mbr[1]);
+for (i = 0; i < 512; i += 16)
+{
+    grub_printf("%03x: ", (unsigned int)i);
 
-grub_printf("BYTE 424 = %u\n", (unsigned int)mbr[424]);
-grub_printf("BYTE 425 = %u\n", (unsigned int)mbr[425]);
-grub_printf("BYTE 426 = %u\n", (unsigned int)mbr[426]);
-grub_printf("BYTE 427 = %u\n", (unsigned int)mbr[427]);
+    for (j = 0; j < 16; j++)
+    {
+        grub_printf("%02x ",
+            (unsigned int)mbr[i + j]);
+    }
 
-grub_printf("BYTE 430 = %u\n", (unsigned int)mbr[430]);
-grub_printf("BYTE 446 = %u\n", (unsigned int)mbr[446]);
+    grub_printf("\n");
 
-grub_printf("BYTE 510 = %u\n", (unsigned int)mbr[510]);
-grub_printf("BYTE 511 = %u\n", (unsigned int)mbr[511]);
+    /* Her 8 satırda bir ENTER bekle */
+    if (((i / 16) + 1) % 8 == 0)
+    {
+        grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+        grub_getkey();
+    }
+}
 
-grub_printf("\n\n====================================\n");
-grub_printf("EKRAN TEST 2 TAMAMLANDI\n");
+grub_printf("\n========================================\n");
+grub_printf("FULL MBR BUFFER DUMP COMPLETED\n");
+grub_printf("========================================\n");
 grub_printf("Devam etmek icin ENTER tusuna basin...\n");
 grub_getkey();
 
