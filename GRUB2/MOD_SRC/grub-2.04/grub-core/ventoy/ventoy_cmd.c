@@ -734,20 +734,24 @@ grub_printf("====================================\n");
 grub_printf("MBR sector size : 512 bytes\n");
 grub_printf("Disk name       : <%s>\n", disk->name);
 
-grub_printf("\nDEBUG TEST\n");
+grub_printf("\nDEBUG TEST 2\n");
 
-grub_printf("TEST A: %d\n", 123);
-grub_printf("TEST B: %x\n", 123);
-grub_printf("TEST C: %02x\n", 123);
-grub_printf("TEST D: %c\n", 'A');
-grub_printf("TEST E: %s\n", "HELLO");
+grub_printf("BYTE 0   = %u\n", (unsigned int)mbr[0]);
+grub_printf("BYTE 1   = %u\n", (unsigned int)mbr[1]);
 
-grub_printf("BYTE 0 = %u\n", (unsigned int)mbr[0]);
-grub_printf("BYTE 1 = %u\n", (unsigned int)mbr[1]);
 grub_printf("BYTE 424 = %u\n", (unsigned int)mbr[424]);
+grub_printf("BYTE 425 = %u\n", (unsigned int)mbr[425]);
+grub_printf("BYTE 426 = %u\n", (unsigned int)mbr[426]);
+grub_printf("BYTE 427 = %u\n", (unsigned int)mbr[427]);
+
+grub_printf("BYTE 430 = %u\n", (unsigned int)mbr[430]);
+grub_printf("BYTE 446 = %u\n", (unsigned int)mbr[446]);
+
+grub_printf("BYTE 510 = %u\n", (unsigned int)mbr[510]);
+grub_printf("BYTE 511 = %u\n", (unsigned int)mbr[511]);
 
 grub_printf("\n\n====================================\n");
-grub_printf("EKRAN 1 TAMAMLANDI\n");
+grub_printf("EKRAN TEST 2 TAMAMLANDI\n");
 grub_printf("Devam etmek icin ENTER tusuna basin...\n");
 grub_getkey();
 
