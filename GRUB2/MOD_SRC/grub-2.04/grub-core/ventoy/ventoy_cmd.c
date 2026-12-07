@@ -734,6 +734,12 @@ grub_printf("====================================\n");
 grub_printf("MBR sector size : 512 bytes\n");
 grub_printf("Disk name       : <%s>\n", disk->name);
 
+grub_printf("\nDEBUG TEST\n");
+
+grub_printf("BYTE 0 = %02X\n", mbr[0]);
+grub_printf("BYTE 1 = %02X\n", mbr[1]);
+grub_printf("BYTE 424 = %02X\n", mbr[424]);
+
 /* 1. Ventoy special area */
 grub_printf("\n[1] SPECIAL ID AREA (0x1A8 - 0x1B7)\n");
 
