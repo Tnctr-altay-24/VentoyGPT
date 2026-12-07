@@ -736,9 +736,20 @@ grub_printf("Disk name       : <%s>\n", disk->name);
 
 grub_printf("\nDEBUG TEST\n");
 
-grub_printf("BYTE 0 = %02X\n", mbr[0]);
-grub_printf("BYTE 1 = %02X\n", mbr[1]);
-grub_printf("BYTE 424 = %02X\n", mbr[424]);
+grub_printf("TEST A: %d\n", 123);
+grub_printf("TEST B: %x\n", 123);
+grub_printf("TEST C: %02x\n", 123);
+grub_printf("TEST D: %c\n", 'A');
+grub_printf("TEST E: %s\n", "HELLO");
+
+grub_printf("BYTE 0 = %u\n", (unsigned int)mbr[0]);
+grub_printf("BYTE 1 = %u\n", (unsigned int)mbr[1]);
+grub_printf("BYTE 424 = %u\n", (unsigned int)mbr[424]);
+
+grub_printf("\n\n====================================\n");
+grub_printf("EKRAN 1 TAMAMLANDI\n");
+grub_printf("Devam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
 
 /* 1. Ventoy special area */
 grub_printf("\n[1] SPECIAL ID AREA (0x1A8 - 0x1B7)\n");
