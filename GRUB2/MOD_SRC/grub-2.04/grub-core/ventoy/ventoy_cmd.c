@@ -715,173 +715,23 @@ static int ventoy_check_official_device(grub_device_t dev)
     	grub_device_close(dev2);
 	}
 
-
-
-/* MBR check */
-disk = grub_disk_open(dev->disk->name);
-if (!disk)
-{
-    return ventoy_set_check_result(11, "Disk open failed");
-}
-
-grub_memset(mbr, 0, 512);
-grub_disk_read(disk, 0, 0, 512, mbr);
-
-grub_printf("\n");
-grub_printf("====================================\n");
-grub_printf("       VENTOY MBR DIAGNOSTIC\n");
-grub_printf("====================================\n");
-
-grub_printf("MBR sector size : 512 bytes\n");
-grub_printf("Disk name       : <%s>\n", disk->name);
-
-grub_printf("\n========================================\n");
-grub_printf("FULL MBR BUFFER DUMP\n");
-grub_printf("========================================\n");
-
-for (i = 0; i < 512; i += 16)
-{
-    grub_printf("%03x: ", (unsigned int)i);
-
-    for (j = 0; j < 16; j++)
+	/* MBR check */
+    disk = grub_disk_open(dev->disk->name);
+    if (!disk)
     {
-        grub_printf("%02x ",
-            (unsigned int)mbr[i + j]);
+        return ventoy_set_check_result(11, "Disk open failed");
     }
 
-    grub_printf("\n");
+    grub_memset(mbr, 0, 512);
+    grub_disk_read(disk, 0, 0, 512, mbr);
+    grub_disk_close(disk);
 
-    /* Her 8 satırda bir ENTER bekle */
-    if (((i / 16) + 1) % 8 == 0)
+    if (grub_memcmp(g_check_mbr_data, mbr, 0x30) || grub_memcmp(g_check_mbr_data + 0x30, mbr + 0x1B8, 16))
     {
-        grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
-        grub_getkey();
-    }
-}
-
-grub_printf("\n========================================\n");
-grub_printf("FULL MBR BUFFER DUMP COMPLETED\n");
-grub_printf("========================================\n");
-grub_printf("Devam etmek icin ENTER tusuna basin...\n");
-grub_getkey();
-
-/* 1. Ventoy special area */
-grub_printf("\n[1] SPECIAL ID AREA (0x1A8 - 0x1B7)\n");
-
-grub_printf("Expected: ");
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", g_check_mbr_data[0x1A8 + i]);
-
-grub_printf("\nActual  : ");
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", mbr[0x1A8 + i]);
-
-/* 2. Ventoy comparison area */
-grub_printf("\n\n[2] MBR AREA (0x1B0 - 0x1BF)\n");
-
-grub_printf("Expected: ");
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", g_check_mbr_data[0x1B0 + i]);
-
-grub_printf("\nActual  : ");
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", mbr[0x1B0 + i]);
-
-/* 3. MBR disk signature */
-grub_printf("\n\n[3] MBR DISK SIGNATURE (0x1B8 - 0x1BB)\n");
-
-for (i = 0; i < 4; i++)
-    grub_printf("%02X ", mbr[0x1B8 + i]);
-
-grub_printf("\n\n====================================\n");
-grub_printf("EKRAN 1 TAMAMLANDI\n");
-grub_printf("Devam etmek icin ENTER tusuna basin...\n");
-
-grub_getkey();
-
-/* 4. Partition table */
-grub_printf("\n\n[4] MBR PARTITION TABLE (0x1BE - 0x1FD)\n");
-
-for (i = 0; i < 64; i++)
-{
-    if (i % 16 == 0)
-        grub_printf("\n%03X: ", 0x1BE + i);
-
-    grub_printf("%02X ", mbr[0x1BE + i]);
-}
-
-/* 5. MBR signature */
-grub_printf("\n\n[5] MBR END SIGNATURE (0x1FE - 0x1FF)\n");
-
-grub_printf("%02X %02X\n",
-    mbr[0x1FE],
-    mbr[0x1FF]);
-
-grub_printf("\n====================================\n");
-grub_printf("EKRAN 2 TAMAMLANDI\n");
-grub_printf("Devam etmek icin ENTER tusuna basin...\n");
-
-grub_getkey();
-
-/* 6. First 48 bytes comparison */
-grub_printf("\n[6] FIRST 48 BYTE COMPARISON\n");
-
-grub_printf("Expected: ");
-for (i = 0; i < 48; i++)
-    grub_printf("%02X ", g_check_mbr_data[i]);
-
-grub_printf("\nActual  : ");
-for (i = 0; i < 48; i++)
-    grub_printf("%02X ", mbr[i]);
-
-/* 7. Full MBR comparison */
-grub_printf("\n\n[7] FULL MBR DIFFERENCES (512 BYTES)\n");
-
-{
-    grub_uint32_t diff_count = 0;
-
-    for (i = 0; i < 512; i++)
-    {
-        if (g_check_mbr_data[i] != mbr[i])
-        {
-            grub_printf(
-                "DIFF 0x%03X: Expected %02X Actual %02X\n",
-                i,
-                g_check_mbr_data[i],
-                mbr[i]
-            );
-
-            diff_count++;
-
-            /* Pause after every 8 differences */
-            if (diff_count % 8 == 0)
-            {
-                grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
-                grub_getkey();
-            }
-        }
+        return ventoy_set_check_result(12, "MBR check failed");
     }
 
-    grub_printf("\nTotal differences: %u\n", diff_count);
-}
-
-grub_printf("\n====================================\n");
-grub_printf("EKRAN 3 TAMAMLANDI\n");
-grub_printf("Devam etmek icin ENTER tusuna basin...\n");
-
-grub_getkey();
-
-grub_disk_close(disk);
-
-/* EXISTING MBR COMPARISON - UNCHANGED */
-if (grub_memcmp(g_check_mbr_data, mbr, 0x30) ||
-    grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
-{
-    return ventoy_set_check_result(12, "MBR check failed");
-}
-
-return ventoy_set_check_result(0, NULL);
-
+    return ventoy_set_check_result(0, NULL);
 }
 
 static int ventoy_check_ignore_flag(const char *filename, const struct grub_dirhook_info *info, void *data)
@@ -3259,120 +3109,61 @@ fail:
     VENTOY_CMD_RETURN(GRUB_ERR_NONE);
 }
 
-
-int ventoy_get_disk_guid(
-    const char *filename,
-    grub_uint8_t *guid,
-    grub_uint8_t *signature)
+int ventoy_get_disk_guid(const char *filename,
+                         grub_uint8_t *guid,
+                         grub_uint8_t *signature)
 {
     grub_disk_t disk;
     char *device_name;
     char *pos;
     char *pos2;
-    int i;
-
-    grub_printf("\n====== GET DISK GUID DIAG ======\n");
-    grub_printf("filename = <%s>\n", filename);
 
     device_name = grub_file_get_device_name(filename);
-
     if (!device_name)
     {
-        grub_printf("ERROR: device_name NULL\n");
-        goto fail;
+        return 1;
     }
-
-    grub_printf("device_name = <%s>\n", device_name);
 
     pos = device_name;
 
     if (pos[0] == '(')
+    {
         pos++;
+    }
 
-    pos2 = grub_strchr(pos, ',');
+    pos2 = grub_strstr(pos, ",");
 
     if (!pos2)
-        pos2 = grub_strchr(pos, ')');
+    {
+        pos2 = grub_strstr(pos, ")");
+    }
 
     if (pos2)
+    {
         *pos2 = 0;
-
-    grub_printf("physical disk name = <%s>\n", pos);
+    }
 
     disk = grub_disk_open(pos);
 
     if (disk)
     {
-        grub_printf("disk opened successfully\n");
-        grub_printf("disk name = <%s>\n", disk->name);
-        grub_printf("disk id = 0x%lX\n", disk->id);
-        grub_printf("sector size = %u\n",
-            (1 << disk->log_sector_size));
-        grub_printf("total sectors = %llu\n",
-            (unsigned long long)disk->total_sectors);
+        /* Read GPT Disk GUID from LBA1, offset 0x38 */
+        grub_disk_read(disk, 1, 0x38, 16, guid);
 
-        grub_memset(guid, 0, 16);
-        grub_memset(signature, 0, 4);
-
-        grub_printf("Reading MBR GUID area...\n");
-
-        if (grub_disk_read(disk, 0, 0x1A8, 16, guid))
-        {
-            grub_printf("GUID READ FAILED\n");
-        }
-        else
-        {
-            grub_printf("GUID READ SUCCESS\n");
-        }
-
-        grub_printf("Reading MBR signature area...\n");
-
-        if (grub_disk_read(disk, 0, 0x1B8, 4, signature))
-        {
-            grub_printf("SIGNATURE READ FAILED\n");
-        }
-        else
-        {
-            grub_printf("SIGNATURE READ SUCCESS\n");
-        }
-
-        grub_printf("\nGUID bytes = ");
-
-        for (i = 0; i < 16; i++)
-        {
-            grub_printf("%02X ", guid[i]);
-        }
-
-        grub_printf("\nSignature bytes = ");
-
-        for (i = 0; i < 4; i++)
-        {
-            grub_printf("%02X ", signature[i]);
-        }
-
-        grub_printf("\n");
+        /* Read MBR Disk Signature from LBA0, offset 0x1B8 */
+        grub_disk_read(disk, 0, 0x1B8, 4, signature);
 
         grub_disk_close(disk);
     }
     else
     {
-        grub_printf("ERROR: grub_disk_open FAILED\n");
         grub_free(device_name);
-        goto fail;
+        return 1;
     }
 
     grub_free(device_name);
 
-    grub_printf("================================\n");
-    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
-    grub_getkey();
-
     return 0;
-
-fail:
-    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
-    grub_getkey();
-    return 1;
 }
 
 grub_uint32_t ventoy_get_iso_boot_catlog(grub_file_t file)
