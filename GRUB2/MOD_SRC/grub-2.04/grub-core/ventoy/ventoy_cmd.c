@@ -859,30 +859,6 @@ grub_file_t ventoy_grub_file_open(enum grub_file_type type, const char *fmt, ...
     va_end(ap);
 
     file = grub_file_open(fullpath, type);
-
-    grub_printf("\n===== WINDOWS FILE OPEN DIAG =====\n");
-
-    grub_printf("fullpath   = <%s>\n", fullpath);
-    grub_printf("g_iso_path = <%s>\n", g_iso_path);
-
-    grub_printf("compare    = %d\n",
-        grub_strncmp(fullpath, g_iso_path,
-                     grub_strlen(g_iso_path)));
-
-    if (file)
-    {
-        grub_printf("file->vlnk = %d\n", file->vlnk);
-    }
-    else
-    {
-        grub_printf("file = NULL\n");
-    }
-
-    grub_printf("==================================\n");
-
-    grub_printf("Waiting 5 seconds...\n");
-    grub_millisleep(5000);
-
     if (!file)
     {
         debug("grub_file_open failed <%s> %d\n", fullpath, grub_errno);
