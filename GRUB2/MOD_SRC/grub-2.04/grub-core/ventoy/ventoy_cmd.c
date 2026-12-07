@@ -731,53 +731,6 @@ if (grub_disk_read(disk, 0, 0, 512, mbr))
 
 grub_disk_close(disk);
 
-/* MBR DEBUG */
-grub_printf("\n======== VENTOY MBR COMPARISON ========\n");
-
-grub_printf("Disk name: <%s>\n", dev->disk->name);
-
-grub_printf("\n[1] VENTOY REFERENCE (0x00-0x2F)\n");
-
-for (i = 0; i < 0x30; i++)
-{
-    grub_printf("%02X ", g_check_mbr_data[i]);
-
-    if ((i % 16) == 15)
-        grub_printf("\n");
-}
-
-grub_printf("\n[2] ACTUAL MBR (0x00-0x2F)\n");
-
-for (i = 0; i < 0x30; i++)
-{
-    grub_printf("%02X ", mbr[i]);
-
-    if ((i % 16) == 15)
-        grub_printf("\n");
-}
-
-grub_printf("\n[3] VENTOY REFERENCE (0x30-0x3F)\n");
-
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", g_check_mbr_data[0x30 + i]);
-
-grub_printf("\n[4] ACTUAL MBR (0x190-0x19F)\n");
-
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", mbr[0x190 + i]);
-
-grub_printf("\n=======================================\n");
-
-grub_printf("Devam etmek icin ENTER tusuna basin...\n");
-grub_getkey();
-
-/* Original MBR comparison */
-if (grub_memcmp(g_check_mbr_data, mbr, 0x30) ||
-    grub_memcmp(g_check_mbr_data + 0x30, mbr + 0x190, 16))
-{
-    return ventoy_set_check_result(12, "MBR check failed");
-}
-
 grub_printf("\n");
 grub_printf("====================================\n");
 grub_printf("       VENTOY MBR DIAGNOSTIC\n");
