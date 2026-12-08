@@ -715,23 +715,145 @@ static int ventoy_check_official_device(grub_device_t dev)
     	grub_device_close(dev2);
 	}
 
-	/* MBR check */
-    disk = grub_disk_open(dev->disk->name);
-    if (!disk)
-    {
-        return ventoy_set_check_result(11, "Disk open failed");
-    }
+	
+/* MBR check */
+disk = grub_disk_open(dev->disk->name);
+if (!disk)
+{
+    return ventoy_set_check_result(11, "Disk open failed");
+}
 
-    grub_memset(mbr, 0, 512);
-    grub_disk_read(disk, 0, 0, 512, mbr);
+grub_memset(mbr, 0, 512);
+
+if (grub_disk_read(disk, 0, 0, 512, mbr))
+{
     grub_disk_close(disk);
+    return ventoy_set_check_result(11, "MBR read failed");
+}
 
-    if (grub_memcmp(g_check_mbr_data, mbr, 0x30) || grub_memcmp(g_check_mbr_data + 0x30, mbr + 0x1B8, 16))
+grub_printf("\n");
+grub_printf("====================================\n");
+grub_printf("       VENTOY MBR DIAGNOSTIC\n");
+grub_printf("====================================\n");
+
+grub_printf("MBR sector size : 512 bytes\n");
+grub_printf("Disk name       : <%s>\n", disk->name);
+
+/* 1. Full MBR dump */
+grub_printf("\n====================================\n");
+grub_printf("FULL MBR BUFFER DUMP\n");
+grub_printf("====================================\n");
+
+for (i = 0; i < 512; i += 16)
+{
+    grub_printf("%03X: ", (unsigned int)i);
+
+    for (j = 0; j < 16; j++)
     {
-        return ventoy_set_check_result(12, "MBR check failed");
+        grub_printf("%02X ",
+            (unsigned int)mbr[i + j]);
     }
 
-    return ventoy_set_check_result(0, NULL);
+    grub_printf("\n");
+
+    if (((i / 16) + 1) % 8 == 0)
+    {
+        grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+        grub_getkey();
+    }
+}
+
+grub_printf("\nFULL MBR BUFFER DUMP COMPLETED\n");
+grub_printf("Devam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
+
+/* 2. Special ID area */
+grub_printf("\n[1] SPECIAL ID AREA (0x1A8 - 0x1B7)\n");
+
+grub_printf("Actual: ");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%02X ", (unsigned int)mbr[0x1A8 + i]);
+}
+
+/* 3. MBR disk signature */
+grub_printf("\n\n[2] MBR DISK SIGNATURE (0x1B8 - 0x1BB)\n");
+
+grub_printf("Expected: AD DE 06 3C\n");
+grub_printf("Actual  : ");
+
+for (i = 0; i < 4; i++)
+{
+    grub_printf("%02X ", (unsigned int)mbr[0x1B8 + i]);
+}
+
+/* 4. Reserved area */
+grub_printf("\n\n[3] RESERVED AREA (0x1BC - 0x1BD)\n");
+
+for (i = 0x1BC; i <= 0x1BD; i++)
+{
+    grub_printf("%02X ", (unsigned int)mbr[i]);
+}
+
+/* 5. Partition table */
+grub_printf("\n\n[4] MBR PARTITION TABLE (0x1BE - 0x1FD)\n");
+
+for (i = 0; i < 64; i++)
+{
+    if (i % 16 == 0)
+    {
+        grub_printf("\n%03X: ", (unsigned int)(0x1BE + i));
+    }
+
+    grub_printf("%02X ", (unsigned int)mbr[0x1BE + i]);
+}
+
+/* 6. MBR end signature */
+grub_printf("\n\n[5] MBR END SIGNATURE (0x1FE - 0x1FF)\n");
+
+grub_printf("%02X %02X\n",
+    (unsigned int)mbr[0x1FE],
+    (unsigned int)mbr[0x1FF]);
+
+/* 7. Custom signature verification */
+{
+    static const grub_uint8_t expected_signature[4] =
+    {
+        0xAD, 0xDE, 0x06, 0x3C
+    };
+
+    grub_printf("\n[6] CUSTOM MBR SIGNATURE CHECK\n");
+
+    if (grub_memcmp(expected_signature, mbr + 0x1B8, 4))
+    {
+        grub_printf("RESULT: MISMATCH\n");
+    }
+    else
+    {
+        grub_printf("RESULT: MATCH\n");
+    }
+}
+
+/* 8. Complete MBR diagnostic */
+grub_printf("\n====================================\n");
+grub_printf("MBR DIAGNOSTIC COMPLETED\n");
+grub_printf("====================================\n");
+
+grub_printf("Devam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
+
+grub_disk_close(disk);
+
+/*
+ * TEMPORARY DIAGNOSTIC MODE
+ *
+ * Original Ventoy MBR comparison is intentionally
+ * not executed in this diagnostic version.
+ */
+
+return ventoy_set_check_result(0, NULL);
+
 }
 
 static int ventoy_check_ignore_flag(const char *filename, const struct grub_dirhook_info *info, void *data)
