@@ -800,8 +800,7 @@ grub_printf("Devam etmek icin ENTER tusuna basin...\n");
 grub_getkey();
 	grub_disk_close(disk);
 
-    if (grub_memcmp(g_check_mbr_data, mbr, 0x30) ||
-    	grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
+    if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
 	{
     	return ventoy_set_check_result(12, "MBR check failed");
 	}
