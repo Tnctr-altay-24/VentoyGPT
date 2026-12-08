@@ -714,6 +714,7 @@ static int ventoy_check_official_device(grub_device_t dev)
     	grub_device_close(dev2);
 	}
 
+
 /* MBR check */
 
 disk = grub_disk_open(dev->disk->name);
@@ -723,13 +724,25 @@ if (!disk)
     return ventoy_set_check_result(11, "Disk open failed");
 }
 
-grub_memset(mbr, 0, sizeof(mbr));
+/* Initialize MBR buffer */
+grub_memset(mbr, 0xCC, sizeof(mbr));
 
-if (grub_disk_read(disk, 0, 0, sizeof(mbr), mbr))
+grub_printf("\nDEBUG: Before MBR read\n");
+grub_refresh();
+
+/* Read MBR */
+if (grub_disk_read(disk, 0, 0, sizeof(mbr), mbr) != GRUB_ERR_NONE)
 {
+    grub_printf("DEBUG: MBR READ FAILED\n");
+    grub_printf("GRUB ERROR: %s\n", grub_errmsg);
+    grub_getkey();
+
     grub_disk_close(disk);
-    return ventoy_set_check_result(11, "MBR read failed");
+
+    return ventoy_set_check_result(13, "MBR read failed");
 }
+
+grub_printf("DEBUG: MBR READ SUCCESS\n");
 
 grub_printf("\n====================================\n");
 grub_printf("       CUSTOM GPT MBR CHECK\n");
@@ -737,9 +750,18 @@ grub_printf("====================================\n");
 
 grub_printf("Disk name: <%s>\n", disk->name);
 
-/* 1. MBR disk signature */
+/* 1. First 16 bytes */
 
-grub_printf("\n[1] MBR DISK SIGNATURE\n");
+grub_printf("\n[1] FIRST 16 MBR BYTES\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%02X ", (unsigned int)mbr[i]);
+}
+
+/* 2. MBR disk signature */
+
+grub_printf("\n\n[2] MBR DISK SIGNATURE\n");
 grub_printf("Offset   : 0x1B8\n");
 grub_printf("Expected : AD DE 06 3C\n");
 grub_printf("Actual   : ");
@@ -749,30 +771,30 @@ for (i = 0; i < 4; i++)
     grub_printf("%02X ", (unsigned int)mbr[0x1B8 + i]);
 }
 
-if (mbr[0x1B8] != 0xAD ||
-    mbr[0x1B9] != 0xDE ||
-    mbr[0x1BA] != 0x06 ||
-    mbr[0x1BB] != 0x3C)
-{
-    grub_printf("\nRESULT: MISMATCH\n");
-}
-else
+if (mbr[0x1B8] == 0xAD &&
+    mbr[0x1B9] == 0xDE &&
+    mbr[0x1BA] == 0x06 &&
+    mbr[0x1BB] == 0x3C)
 {
     grub_printf("\nRESULT: MATCH\n");
 }
+else
+{
+    grub_printf("\nRESULT: MISMATCH\n");
+}
 
-/* 2. Reserved bytes */
+/* 3. Reserved bytes */
 
-grub_printf("\n[2] RESERVED BYTES\n");
+grub_printf("\n[3] RESERVED BYTES\n");
 
 for (i = 0x1BC; i <= 0x1BD; i++)
 {
     grub_printf("%02X ", (unsigned int)mbr[i]);
 }
 
-/* 3. Partition table */
+/* 4. Partition table */
 
-grub_printf("\n\n[3] PARTITION TABLE\n");
+grub_printf("\n\n[4] PARTITION TABLE\n");
 
 for (i = 0x1BE; i <= 0x1FD; i++)
 {
@@ -784,21 +806,30 @@ for (i = 0x1BE; i <= 0x1FD; i++)
     grub_printf("%02X ", (unsigned int)mbr[i]);
 }
 
-/* 4. MBR end signature */
+/* 5. MBR end signature */
 
-grub_printf("\n\n[4] MBR END SIGNATURE\n");
+grub_printf("\n\n[5] MBR END SIGNATURE\n");
 
 grub_printf("%02X %02X\n",
     (unsigned int)mbr[0x1FE],
     (unsigned int)mbr[0x1FF]);
 
-/* 5. Original Ventoy MBR comparison */
+if (mbr[0x1FE] == 0x55 && mbr[0x1FF] == 0xAA)
+{
+    grub_printf("RESULT: VALID\n");
+}
+else
+{
+    grub_printf("RESULT: INVALID\n");
+}
+
+/* 6. Original Ventoy MBR comparison */
 
 {
     grub_uint32_t diff_first = 0;
     grub_uint32_t diff_second = 0;
 
-    grub_printf("\n[5] ORIGINAL VENTOY MBR COMPARISON\n");
+    grub_printf("\n[6] ORIGINAL VENTOY MBR COMPARISON\n");
 
     /* First 48 bytes */
 
@@ -820,12 +851,14 @@ grub_printf("%02X %02X\n",
             (unsigned int)mbr[i]);
 
         if (g_check_mbr_data[i] != mbr[i])
+        {
             diff_first++;
+        }
     }
 
     grub_printf("\nDifferences: %u\n", diff_first);
 
-    /* Original second comparison */
+    /* Original second comparison: 0x30-0x3F */
 
     grub_printf("\nSecond comparison (16 bytes):\n");
 
@@ -845,7 +878,9 @@ grub_printf("%02X %02X\n",
             (unsigned int)mbr[0x190 + i]);
 
         if (g_check_mbr_data[0x30 + i] != mbr[0x190 + i])
+        {
             diff_second++;
+        }
     }
 
     grub_printf("\nDifferences: %u\n", diff_second);
@@ -853,6 +888,8 @@ grub_printf("%02X %02X\n",
     grub_printf("\nTotal differences: %u\n",
         diff_first + diff_second);
 }
+
+/* 7. Diagnostic completed */
 
 grub_printf("\n====================================\n");
 grub_printf("MBR DIAGNOSTIC COMPLETED\n");
@@ -864,6 +901,7 @@ grub_getkey();
 grub_disk_close(disk);
 
 /* Temporary diagnostic result */
+/* Original MBR comparison remains disabled */
 
 return ventoy_set_check_result(0, NULL);
 
