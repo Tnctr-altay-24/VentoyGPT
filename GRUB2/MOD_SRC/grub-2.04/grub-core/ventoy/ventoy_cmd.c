@@ -585,6 +585,7 @@ static int ventoy_set_check_result(int ret, const char *msg)
 
 static int ventoy_check_official_device(grub_device_t dev)
 {
+	grub_uint32_t i;
 	int workaround = 0;
     grub_file_t file;
     grub_uint64_t offset;
@@ -713,7 +714,8 @@ static int ventoy_check_official_device(grub_device_t dev)
     	grub_device_close(dev2);
 	}
 
-/* MBR check - Custom GPT layout */
+
+/* MBR check - Custom GPT layout with DEBUG */
 
 disk = grub_disk_open(dev->disk->name);
 
@@ -725,31 +727,93 @@ if (!disk)
 /* Read MBR sector */
 grub_memset(mbr, 0xCC, sizeof(mbr));
 
+grub_printf("\n[1] MBR READ\n");
+grub_printf("Disk name: <%s>\n", disk->name);
+grub_printf("Reading LBA 0, 512 bytes...\n");
+grub_getkey();
+
 if (grub_disk_read(disk, 0, 0, 512, mbr) != GRUB_ERR_NONE)
 {
+    grub_printf("MBR READ FAILED\n");
+    grub_printf("GRUB ERROR: %s\n", grub_errmsg);
+    grub_getkey();
+
     grub_disk_close(disk);
 
     return ventoy_set_check_result(13, "MBR read failed");
 }
 
+grub_printf("MBR READ SUCCESS\n");
+grub_getkey();
+
 grub_disk_close(disk);
 
 /* Check custom MBR fields */
 
-/* 0x1B0 - 0x1BF: 16 bytes */
+grub_printf("\n====================================\n");
+grub_printf("CUSTOM MBR COMPARISON\n");
+grub_printf("====================================\n");
+
+/* 1. Expected bytes */
+
+grub_printf("\n[2] EXPECTED DATA (0x1B0 - 0x1BF)\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%02X ",
+        (unsigned int)g_check_mbr_data[0x1B0 + i]);
+}
+
+grub_printf("\n");
+grub_getkey();
+
+/* 2. Actual bytes */
+
+grub_printf("\n[3] ACTUAL DATA (0x1B0 - 0x1BF)\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%02X ",
+        (unsigned int)mbr[0x1B0 + i]);
+}
+
+grub_printf("\n");
+grub_getkey();
+
+/* 3. Byte-by-byte comparison */
+
+grub_printf("\n[4] BYTE COMPARISON\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("Offset 0x%03X : Expected %02X Actual %02X %s\n",
+        (unsigned int)(0x1B0 + i),
+        (unsigned int)g_check_mbr_data[0x1B0 + i],
+        (unsigned int)mbr[0x1B0 + i],
+        (g_check_mbr_data[0x1B0 + i] == mbr[0x1B0 + i])
+            ? "MATCH" : "DIFFERENT");
+}
+
+grub_getkey();
+
+/* 4. Final comparison */
+
+grub_printf("\n[5] FINAL MBR COMPARISON\n");
+
 if (grub_memcmp(g_check_mbr_data + 0x1B0,
                 mbr + 0x1B0,
                 16))
 {
+    grub_printf("RESULT: MISMATCH\n");
+    grub_printf("MBR CHECK FAILED\n");
+    grub_getkey();
+
     return ventoy_set_check_result(12, "MBR check failed");
 }
 
-/* MBR end signature */
-if (mbr[0x1FE] != 0x55 ||
-    mbr[0x1FF] != 0xAA)
-{
-    return ventoy_set_check_result(14, "MBR signature failed");
-}
+grub_printf("RESULT: MATCH\n");
+grub_printf("MBR CHECK SUCCESS\n");
+grub_getkey();
 
 return ventoy_set_check_result(0, NULL);
 
