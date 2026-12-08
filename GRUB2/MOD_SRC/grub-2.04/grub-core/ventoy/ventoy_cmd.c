@@ -721,9 +721,30 @@ static int ventoy_check_official_device(grub_device_t dev)
         return ventoy_set_check_result(11, "Disk open failed");
     }
 
-    grub_memset(mbr, 0, 512);
-    grub_disk_read(disk, 0, 0, 512, mbr);
-    grub_printf("\n");
+    grub_memset(mbr, 0xCC, 512);
+
+grub_printf("\nMBR READ START\n");
+
+grub_err_t read_result;
+
+read_result = grub_disk_read(disk, 0, 0, 512, mbr);
+
+grub_printf("MBR READ RESULT: %d\n", read_result);
+
+grub_printf("MBR FIRST 16 BYTES:\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%02X ", mbr[i]);
+}
+
+grub_printf("\nMBR SIGNATURE:\n");
+
+grub_printf("%02X %02X\n", mbr[0x1FE], mbr[0x1FF]);
+
+grub_getkey();
+
+grub_printf("\n");
 grub_printf("====================================\n");
 grub_printf("       VENTOY MBR DIAGNOSTIC\n");
 grub_printf("====================================\n");
@@ -763,6 +784,8 @@ grub_printf("\n\n[3] MBR DISK SIGNATURE (0x1B8 - 0x1BB)\n");
 for (i = 0; i < 4; i++)
     grub_printf("%02X ", mbr[0x1B8 + i]);
 
+grub_getkey();
+
 /* 4. Partition table */
 grub_printf("\n\n[4] MBR PARTITION TABLE (0x1BE - 0x1FD)\n");
 
@@ -773,6 +796,8 @@ for (i = 0; i < 64; i++)
 
     grub_printf("%02X ", mbr[0x1BE + i]);
 }
+
+grub_getkey();
 
 /* 5. MBR signature */
 grub_printf("\n\n[5] MBR END SIGNATURE (0x1FE - 0x1FF)\n");
