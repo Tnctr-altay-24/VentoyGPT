@@ -451,7 +451,8 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
             if (memcmp(mbr, g_check_mbr_data, 0x30) != 0)
                 goto out;
 
-            if (memcmp(mbr + 0x1B0, MbrTail, 16) != 0)
+            /* Custom MBR check: offset 0x1B8 */
+            if (memcmp(mbr + 0x1B8, MbrTail, 16) != 0)
                 goto out;
 
             debug("Custom MBR check successful: /dev/%s\n", diskname);
