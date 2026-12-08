@@ -2456,7 +2456,6 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
 
     // 1. Sürücü yolunu oluştur ve açmayı dene
     sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskNum);
-
     Log("[DEBUG] Target path: %s", PhyPath);
 
     Handle = CreateFileA(
@@ -2471,99 +2470,45 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
 
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("[ERROR] CreateFileA FAILED for %s. LastError: %u",
-            PhyPath, GetLastError());
-
+        Log("[ERROR] CreateFileA FAILED for %s. LastError: %u", PhyPath, GetLastError());
         return FALSE;
     }
-
-    Log("[SUCCESS] Disk handle opened successfully for PhysicalDrive%d",
-        DiskNum);
+    Log("[SUCCESS] Disk handle opened successfully for PhysicalDrive%d", DiskNum);
 
     // 2. MBR / 0. Sektörü oku
     ZeroMemory(SectorBuf, sizeof(SectorBuf));
-
     if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL))
     {
         Log("[ERROR] ReadFile FAILED! LastError: %u", GetLastError());
-
         CloseHandle(Handle);
         return FALSE;
     }
 
-    Log("[SUCCESS] ReadFile completed. Requested: 512 bytes, Read: %u bytes",
-        dwSize);
-
-    // Okunan veri miktarını kontrol et
-    if (dwSize != sizeof(SectorBuf))
-    {
-        Log("[ERROR] Incomplete sector read: %u bytes", dwSize);
-
-        CloseHandle(Handle);
-        return FALSE;
-    }
-
+    Log("[SUCCESS] ReadFile completed. Requested: 512 bytes, Read: %u bytes", dwSize);
     CloseHandle(Handle);
-
-    // 2.1 MBR MEMORY DEBUG
-    Log("[DEBUG] ===== MBR MEMORY TEST =====");
-
-    Log("[DEBUG] SectorBuf pointer: %p", SectorBuf);
-
-    Log("[DEBUG] SectorBuf[0]: %02X", SectorBuf[0]);
-    Log("[DEBUG] SectorBuf[1]: %02X", SectorBuf[1]);
-
-    Log("[DEBUG] SectorBuf[510]: %02X", SectorBuf[510]);
-    Log("[DEBUG] SectorBuf[511]: %02X", SectorBuf[511]);
-
-    Log("[DEBUG] SectorBuf first 16 bytes:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0], SectorBuf[1], SectorBuf[2], SectorBuf[3],
-        SectorBuf[4], SectorBuf[5], SectorBuf[6], SectorBuf[7]);
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[8], SectorBuf[9], SectorBuf[10], SectorBuf[11],
-        SectorBuf[12], SectorBuf[13], SectorBuf[14], SectorBuf[15]);
-
-    Log("[DEBUG] ===== END MEMORY TEST =====");
 
     // 3. Kritik Sektör Alanlarını Logla (Hex Dökümü)
     Log("[DEBUG] --- SECTOR BUFFER DUMP ---");
-
     Log("[DEBUG] Offset 0x000 (First 16 bytes): %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0], SectorBuf[1], SectorBuf[2], SectorBuf[3],
-        SectorBuf[4], SectorBuf[5], SectorBuf[6], SectorBuf[7],
-        SectorBuf[8], SectorBuf[9], SectorBuf[10], SectorBuf[11],
-        SectorBuf[12], SectorBuf[13], SectorBuf[14], SectorBuf[15]);
+        SectorBuf[0], SectorBuf[1], SectorBuf[2], SectorBuf[3], SectorBuf[4], SectorBuf[5], SectorBuf[6], SectorBuf[7],
+        SectorBuf[8], SectorBuf[9], SectorBuf[10], SectorBuf[11], SectorBuf[12], SectorBuf[13], SectorBuf[14], SectorBuf[15]);
 
     Log("[DEBUG] Offset 0x190 (Old Ventoy Signature area): %02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0x190], SectorBuf[0x191],
-        SectorBuf[0x192], SectorBuf[0x193],
-        SectorBuf[0x194], SectorBuf[0x195],
-        SectorBuf[0x196], SectorBuf[0x197]);
+        SectorBuf[0x190], SectorBuf[0x191], SectorBuf[0x192], SectorBuf[0x193],
+        SectorBuf[0x194], SectorBuf[0x195], SectorBuf[0x196], SectorBuf[0x197]);
 
     Log("[DEBUG] Offset 0x1B8 (Disk Signature / MBR Tail): %02X %02X %02X %02X %02X %02X %02X %02X ...",
-        SectorBuf[0x1B8], SectorBuf[0x1B9],
-        SectorBuf[0x1BA], SectorBuf[0x1BB],
-        SectorBuf[0x1BC], SectorBuf[0x1BD],
-        SectorBuf[0x1BE], SectorBuf[0x1BF]);
+        SectorBuf[0x1B8], SectorBuf[0x1B9], SectorBuf[0x1BA], SectorBuf[0x1BB],
+        SectorBuf[0x1BC], SectorBuf[0x1BD], SectorBuf[0x1BE], SectorBuf[0x1BF]);
 
     Log("[DEBUG] Offset 0x1FE-1FF (MBR Boot Signature): %02X %02X (Expected: 55 AA)",
         SectorBuf[0x1FE], SectorBuf[0x1FF]);
-
     Log("[DEBUG] --- END SECTOR DUMP ---");
 
     // 4. Şimdilik hata ayıklama amaçlı her durumda TRUE dönüyoruz
+    // Böylece vlnk / sanal sürücü tetikleme aşamasına geçip sonraki logları yakalayabileceğiz.
     Log("[INFO] CheckVentoyDisk bypassed & returning TRUE for deep trace analysis.");
-
     Log("==================================================");
-
-    Log("[INFO] CheckVentoyDisk DEBUG PAUSE");
-
-    Log("[INFO] Press ENTER to continue...");
-
-    getchar();
 
     return TRUE;
 }
