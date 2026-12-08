@@ -714,9 +714,8 @@ static int ventoy_check_official_device(grub_device_t dev)
     	grub_device_close(dev2);
 	}
 
-	
-
 /* MBR check */
+
 disk = grub_disk_open(dev->disk->name);
 
 if (!disk)
@@ -793,6 +792,68 @@ grub_printf("%02X %02X\n",
     (unsigned int)mbr[0x1FE],
     (unsigned int)mbr[0x1FF]);
 
+/* 5. Original Ventoy MBR comparison */
+
+{
+    grub_uint32_t diff_first = 0;
+    grub_uint32_t diff_second = 0;
+
+    grub_printf("\n[5] ORIGINAL VENTOY MBR COMPARISON\n");
+
+    /* First 48 bytes */
+
+    grub_printf("\nFirst 48 bytes:\n");
+
+    grub_printf("Expected: ");
+
+    for (i = 0; i < 0x30; i++)
+    {
+        grub_printf("%02X ",
+            (unsigned int)g_check_mbr_data[i]);
+    }
+
+    grub_printf("\nActual  : ");
+
+    for (i = 0; i < 0x30; i++)
+    {
+        grub_printf("%02X ",
+            (unsigned int)mbr[i]);
+
+        if (g_check_mbr_data[i] != mbr[i])
+            diff_first++;
+    }
+
+    grub_printf("\nDifferences: %u\n", diff_first);
+
+    /* Original second comparison */
+
+    grub_printf("\nSecond comparison (16 bytes):\n");
+
+    grub_printf("Expected: ");
+
+    for (i = 0; i < 16; i++)
+    {
+        grub_printf("%02X ",
+            (unsigned int)g_check_mbr_data[0x30 + i]);
+    }
+
+    grub_printf("\nActual  : ");
+
+    for (i = 0; i < 16; i++)
+    {
+        grub_printf("%02X ",
+            (unsigned int)mbr[0x190 + i]);
+
+        if (g_check_mbr_data[0x30 + i] != mbr[0x190 + i])
+            diff_second++;
+    }
+
+    grub_printf("\nDifferences: %u\n", diff_second);
+
+    grub_printf("\nTotal differences: %u\n",
+        diff_first + diff_second);
+}
+
 grub_printf("\n====================================\n");
 grub_printf("MBR DIAGNOSTIC COMPLETED\n");
 grub_printf("====================================\n");
@@ -803,6 +864,7 @@ grub_getkey();
 grub_disk_close(disk);
 
 /* Temporary diagnostic result */
+
 return ventoy_set_check_result(0, NULL);
 
 }
