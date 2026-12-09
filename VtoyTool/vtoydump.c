@@ -655,31 +655,89 @@ static int vtoy_check_iso_path_alpnum(ventoy_os_param *param)
     return 0;
 }
 
+
 static int vtoy_check_device(ventoy_os_param *param, const char *device)
 {
-    unsigned long long size; 
+    unsigned long long size;
     uint8_t vtguid[16] = {0};
     uint8_t vtsig[4] = {0};
+    int rc;
+    int guid_match;
+    int sig_match;
 
-    debug("vtoy_check_device for <%s>\n", device);
+    debug("\n========================================\n");
+    debug("       VTOY CHECK DEVICE DEBUG\n");
+    debug("========================================\n");
+
+    debug("Checking device: %s\n", device);
 
     size = vtoy_get_disk_size_in_byte(device);
-    vtoy_get_disk_guid(device, vtguid, vtsig);
 
-    debug("param->vtoy_disk_size=%llu size=%llu\n", 
-        (unsigned long long)param->vtoy_disk_size, (unsigned long long)size);
+    rc = vtoy_get_disk_guid(device, vtguid, vtsig);
 
-    if (memcmp(vtguid, param->vtoy_disk_guid, 16) == 0 &&
-        memcmp(vtsig, param->vtoy_disk_signature, 4) == 0)
+    debug("\nDisk size:\n");
+    debug("Expected: %llu\n",
+          (unsigned long long)param->vtoy_disk_size);
+    debug("Actual:   %llu\n", size);
+
+    debug("\nExpected GUID (OS_PARAM):\n");
+
+    for (int i = 0; i < 16; i++)
+        debug("%02X ", param->vtoy_disk_guid[i]);
+
+    debug("\nActual GUID (MBR 0x180):\n");
+
+    for (int i = 0; i < 16; i++)
+        debug("%02X ", vtguid[i]);
+
+    debug("\nExpected Signature (OS_PARAM):\n");
+
+    for (int i = 0; i < 4; i++)
+        debug("%02X ", param->vtoy_disk_signature[i]);
+
+    debug("\nActual Signature (MBR 0x1B8):\n");
+
+    for (int i = 0; i < 4; i++)
+        debug("%02X ", vtsig[i]);
+
+    debug("\n");
+
+    if (rc != 0)
     {
-        debug("<%s> is right ventoy disk\n", device);
-        return 0;
-    }
-    else
-    {
-        debug("<%s> is NOT right ventoy disk\n", device);
+        debug("ERROR: Failed to read disk GUID/signature: %d\n", rc);
+        debug("Press any key to continue...\n");
+        getkey();
         return 1;
     }
+
+    guid_match =
+        (memcmp(vtguid, param->vtoy_disk_guid, 16) == 0);
+
+    sig_match =
+        (memcmp(vtsig, param->vtoy_disk_signature, 4) == 0);
+
+    debug("\nGUID match: %s\n",
+          guid_match ? "YES" : "NO");
+
+    debug("Signature match: %s\n",
+          sig_match ? "YES" : "NO");
+
+    debug("\n========================================\n");
+
+    if (guid_match && sig_match)
+    {
+        debug("%s IS RIGHT VENTOY DISK\n", device);
+        debug("Press any key to continue...\n");
+        getkey();
+        return 0;
+    }
+
+    debug("%s IS NOT RIGHT VENTOY DISK\n", device);
+
+    debug("Press any key to continue...\n");
+    getkey();
+
+    return 1;
 }
 
 static int vtoy_print_os_param(ventoy_os_param *param, char *diskname)
@@ -690,22 +748,52 @@ static int vtoy_print_os_param(ventoy_os_param *param, char *diskname)
     const char *fs;
     char diskpath[256] = {0};
     char sizebuf[64] = {0};
-    
+
+    debug("\n========== VTOY OS PARAM ==========\n");
+
+    debug("Expected disk size: %llu\n",
+          (unsigned long long)param->vtoy_disk_size);
+
+    debug("Expected disk GUID: ");
+    for (int i = 0; i < 16; i++)
+        debug("%02X ", param->vtoy_disk_guid[i]);
+
+    debug("\nExpected disk signature: ");
+    for (int i = 0; i < 4; i++)
+        debug("%02X ", param->vtoy_disk_signature[i]);
+
+    debug("\nImage path: %s\n", path);
+
     cnt = vtoy_find_disk_by_size(param->vtoy_disk_size, diskname);
-    debug("find disk by size %llu, cnt=%d...\n", (unsigned long long)param->vtoy_disk_size, cnt);
-    if (1 == cnt)
+
+    debug("\nDisk search by size: count=%d\n", cnt);
+
+    if (cnt == 1)
     {
-        if (vtoy_check_device(param, diskname) != 0)
+        debug("Disk found by size: %s\n", diskname);
+
+        int check_result = vtoy_check_device(param, diskname);
+
+        debug("vtoy_check_device result: %d\n", check_result);
+
+        if (check_result != 0)
         {
-            cnt = 0;
+            debug("Device check failed. Trying GUID search...\n");
+
+            cnt = vtoy_find_disk_by_guid(param, diskname);
+
+            debug("Disk search by GUID: count=%d\n", cnt);
         }
     }
     else
     {
+        debug("Disk size search returned %d disks.\n", cnt);
+
         cnt = vtoy_find_disk_by_guid(param, diskname);
-        debug("find disk by guid cnt=%d...\n", cnt);
+
+        debug("Disk search by GUID: count=%d\n", cnt);
     }
-    
+
     if (param->vtoy_disk_part_type < ventoy_fs_max)
     {
         fs = g_ventoy_fs[param->vtoy_disk_part_type];
@@ -715,44 +803,71 @@ static int vtoy_print_os_param(ventoy_os_param *param, char *diskname)
         fs = "unknown";
     }
 
-    if (1 == cnt)
+    if (cnt == 1)
     {
-        if (strstr(diskname, "nvme") || strstr(diskname, "mmc") || strstr(diskname, "nbd"))
+        debug("Selected disk: %s\n", diskname);
+
+        if (strstr(diskname, "nvme") ||
+            strstr(diskname, "mmc") ||
+            strstr(diskname, "nbd"))
         {
-            snprintf(diskpath, sizeof(diskpath) - 1, "/sys/class/block/%sp2/size", diskname);
+            snprintf(diskpath, sizeof(diskpath) - 1,
+                     "/sys/class/block/%sp2/size", diskname);
         }
         else
         {
-            snprintf(diskpath, sizeof(diskpath) - 1, "/sys/class/block/%s2/size", diskname);
+            snprintf(diskpath, sizeof(diskpath) - 1,
+                     "/sys/class/block/%s2/size", diskname);
         }
 
-        if (param->vtoy_reserved[6] == 0 && access(diskpath, F_OK) >= 0)
+        if (param->vtoy_reserved[6] == 0 &&
+            access(diskpath, F_OK) >= 0)
         {
-            debug("get part size from sysfs for %s\n", diskpath);
+            debug("Get partition size from: %s\n", diskpath);
 
             fd = open(diskpath, O_RDONLY | O_BINARY);
+
             if (fd >= 0)
             {
-                read(fd, sizebuf, sizeof(sizebuf));
+                memset(sizebuf, 0, sizeof(sizebuf));
+
+                read(fd, sizebuf, sizeof(sizebuf) - 1);
+
                 size = (int)strtoull(sizebuf, NULL, 10);
+
                 close(fd);
-                if ((size != (64 * 1024)) && (size != (8 * 1024)))
+
+                debug("Partition size: %d\n", size);
+
+                if ((size != (64 * 1024)) &&
+                    (size != (8 * 1024)))
                 {
-                    debug("sizebuf=<%s> size=%d\n", sizebuf, size);
+                    debug("Unexpected partition size!\n");
                     return 1;
                 }
+            }
+            else
+            {
+                debug("Cannot open partition size file: %s\n",
+                      diskpath);
+                return 1;
             }
         }
         else
         {
-            debug("%s not exist \n", diskpath);
+            debug("Partition size file not found or reserved[6] != 0: %s\n",
+                  diskpath);
         }
 
+        debug("Returning disk: /dev/%s\n", diskname);
+
         printf("/dev/%s#%s#%s\n", diskname, fs, path);
+
         return 0;
     }
     else
     {
+        debug("Disk identification failed. Count=%d\n", cnt);
         return 1;
     }
 }
