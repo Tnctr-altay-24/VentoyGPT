@@ -721,114 +721,14 @@ static int ventoy_check_official_device(grub_device_t dev)
         return ventoy_set_check_result(11, "Disk open failed");
     }
 
-    grub_memset(mbr, 0xCC, 512);
-
-grub_printf("\nMBR READ START\n");
-
-grub_err_t read_result;
-
-read_result = grub_disk_read(disk, 0, 0, 512, mbr);
-
-grub_printf("MBR READ RESULT: %d\n", read_result);
-
-grub_printf("MBR FIRST 16 BYTES:\n");
-
-for (i = 0; i < 16; i++)
-{
-    grub_printf("%02X ", mbr[i]);
-}
-
-grub_printf("\nMBR SIGNATURE:\n");
-
-grub_printf("%02X %02X\n", mbr[0x1FE], mbr[0x1FF]);
-
-grub_getkey();
-
-grub_printf("\n");
-grub_printf("====================================\n");
-grub_printf("       VENTOY MBR DIAGNOSTIC\n");
-grub_printf("====================================\n");
-
-grub_printf("MBR sector size : 512 bytes\n");
-grub_printf("Disk name       : <%s>\n", disk->name);
-
-/* 1. Ventoy special area */
-grub_printf("\n[1] SPECIAL ID AREA (0x1A8 - 0x1B7)\n");
-
-grub_printf("Expected: ");
-
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", g_check_mbr_data[0x1A8 + i]);
-
-grub_printf("\nActual  : ");
-
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", mbr[0x1A8 + i]);
-
-/* 2. Ventoy comparison area */
-grub_printf("\n\n[2] VENTOY CHECK AREA (0x1B0 - 0x1BF)\n");
-
-grub_printf("Expected: ");
-
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", g_check_mbr_data[0x1B0 + i]);
-
-grub_printf("\nActual  : ");
-
-for (i = 0; i < 16; i++)
-    grub_printf("%02X ", mbr[0x1B0 + i]);
-
-/* 3. MBR disk signature */
-grub_printf("\n\n[3] MBR DISK SIGNATURE (0x1B8 - 0x1BB)\n");
-
-for (i = 0; i < 4; i++)
-    grub_printf("%02X ", mbr[0x1B8 + i]);
-
-grub_getkey();
-
-/* 4. Partition table */
-grub_printf("\n\n[4] MBR PARTITION TABLE (0x1BE - 0x1FD)\n");
-
-for (i = 0; i < 64; i++)
-{
-    if (i % 16 == 0)
-        grub_printf("\n%03X: ", 0x1BE + i);
-
-    grub_printf("%02X ", mbr[0x1BE + i]);
-}
-
-grub_getkey();
-
-/* 5. MBR signature */
-grub_printf("\n\n[5] MBR END SIGNATURE (0x1FE - 0x1FF)\n");
-
-grub_printf("%02X %02X\n",
-    mbr[0x1FE],
-    mbr[0x1FF]);
-
-/* 6. First 48 bytes comparison */
-grub_printf("\n[6] FIRST 48 BYTE COMPARISON\n");
-
-grub_printf("Expected: ");
-
-for (i = 0; i < 48; i++)
-    grub_printf("%02X ", g_check_mbr_data[i]);
-
-grub_printf("\nActual  : ");
-
-for (i = 0; i < 48; i++)
-    grub_printf("%02X ", mbr[i]);
-
-grub_printf("\n\n====================================\n");
-grub_printf("Devam etmek icin ENTER tusuna basin...\n");
-
-grub_getkey();
-	grub_disk_close(disk);
+    grub_memset(mbr, 0, 512);
+    grub_disk_read(disk, 0, 0, 512, mbr);
+    grub_disk_close(disk);
 
     if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
-	{
-    	return ventoy_set_check_result(12, "MBR check failed");
-	}
+    {
+        return ventoy_set_check_result(12, "MBR check failed");
+    }
 
     return ventoy_set_check_result(0, NULL);
 }
