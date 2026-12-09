@@ -2484,39 +2484,6 @@ static int VentoyHook(ventoy_os_param *param)
     CHAR IsoPath[MAX_PATH];
     CHAR VTLRIPath[MAX_PATH];
 
-    Log("######## CUSTOM BUILD TEST 20261201 ########");
-    Log("DEBUG UUID 0x1A8:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        DebugSector[0x1A8], DebugSector[0x1A9],
-        DebugSector[0x1AA], DebugSector[0x1AB],
-        DebugSector[0x1AC], DebugSector[0x1AD],
-        DebugSector[0x1AE], DebugSector[0x1AF]);
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        DebugSector[0x1B0], DebugSector[0x1B1],
-        DebugSector[0x1B2], DebugSector[0x1B3],
-        DebugSector[0x1B4], DebugSector[0x1B5],
-        DebugSector[0x1B6], DebugSector[0x1B7]);
-
-    Log("DEBUG MBR signature at 0x190:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        DebugSector[0x190], DebugSector[0x191],
-        DebugSector[0x192], DebugSector[0x193],
-        DebugSector[0x194], DebugSector[0x195],
-        DebugSector[0x196], DebugSector[0x197]);
-
-    Log("DEBUG MBR custom data:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        DebugSector[0x1B8], DebugSector[0x1B9],
-        DebugSector[0x1BA], DebugSector[0x1BB],
-        DebugSector[0x1BC], DebugSector[0x1BD],
-        DebugSector[0x1BE], DebugSector[0x1BF]);
-
-    Log("DEBUG MBR end:%02X %02X",
-        DebugSector[0x1FE], DebugSector[0x1FF]);
     Log("VentoyHook Path:<%s>", param->vtoy_img_path);
 
     if (IsUTF8Encode(param->vtoy_img_path))
@@ -2648,144 +2615,63 @@ static int VentoyHook(ventoy_os_param *param)
         VtoyDiskNum = DiskExtent.DiskNumber;
     }
 
-    
     if (CheckVentoyDisk(VtoyDiskNum))
     {
-        Log("Disk check OK %C: %u",
-            VtoyLetter, VtoyDiskNum);
+        Log("Disk check OK %C: %u", VtoyLetter, VtoyDiskNum);
     }
     else
     {
-        Log("========== VENTOY DISK CHECK DEBUG ==========");
-
-        Log("Failed disk number:%u", VtoyDiskNum);
-        Log("Failed logical drive:%C", VtoyLetter);
-
-        CHAR DebugPath[128];
-        UINT8 DebugSector[512];
-        DWORD DebugSize = 0;
-
-        sprintf_s(DebugPath, sizeof(DebugPath),
-            "\\\\.\\PhysicalDrive%u", VtoyDiskNum);
-
-        Log("Debug opening:%s", DebugPath);
-
-        HANDLE DebugHandle = CreateFileA(
-            DebugPath,
-            GENERIC_READ,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            0, OPEN_EXISTING, 0, 0);
-
-        if (DebugHandle == INVALID_HANDLE_VALUE)
-        {
-            Log("DEBUG CreateFile failed:%u", GetLastError());
-        }
-        else
-        {
-            BOOL DebugRet = ReadFile(
-                DebugHandle,
-                DebugSector,
-                sizeof(DebugSector),
-                &DebugSize,
-                NULL);
-
-            Log("DEBUG ReadFile result:%d size:%u",
-                DebugRet, DebugSize);
-
-            if (DebugRet && DebugSize == 512)
-            {
-                Log("DEBUG UUID 0x1A8:");
-
-                Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-                    DebugSector[0x1A8], DebugSector[0x1A9],
-                    DebugSector[0x1AA], DebugSector[0x1AB],
-                    DebugSector[0x1AC], DebugSector[0x1AD],
-                    DebugSector[0x1AE], DebugSector[0x1AF]);
-
-                Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-                    DebugSector[0x1B0], DebugSector[0x1B1],
-                    DebugSector[0x1B2], DebugSector[0x1B3],
-                    DebugSector[0x1B4], DebugSector[0x1B5],
-                    DebugSector[0x1B6], DebugSector[0x1B7]);
-
-                Log("DEBUG MBR signature at 0x190:");
-
-                Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-                    DebugSector[0x190], DebugSector[0x191],
-                    DebugSector[0x192], DebugSector[0x193],
-                    DebugSector[0x194], DebugSector[0x195],
-                    DebugSector[0x196], DebugSector[0x197]);
-
-                Log("DEBUG MBR custom data:");
-
-                Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-                    DebugSector[0x1B8], DebugSector[0x1B9],
-                    DebugSector[0x1BA], DebugSector[0x1BB],
-                    DebugSector[0x1BC], DebugSector[0x1BD],
-                    DebugSector[0x1BE], DebugSector[0x1BF]);
-
-                Log("DEBUG MBR end:%02X %02X",
-                    DebugSector[0x1FE], DebugSector[0x1FF]);
-            }
-
-            CloseHandle(DebugHandle);
-        }
-
-        Log("========== END VENTOY DISK DEBUG ==========");
-
-        Log("Failed to check ventoy disk %u",
-            VtoyDiskNum);
-
+        Log("Failed to check ventoy disk %u", VtoyDiskNum);
         return 1;
     }
 
-        g_vtoy_disk_drive = VtoyDiskNum;
+    g_vtoy_disk_drive = VtoyDiskNum;
 
-        Drives = GetLogicalDrives();
-        Log("Drives before mount: 0x%x", Drives);
+    Drives = GetLogicalDrives();
+    Log("Drives before mount: 0x%x", Drives);
 
-        if (VentoyIsLenovoRecovery(IsoPath, VTLRIPath))
+    if (VentoyIsLenovoRecovery(IsoPath, VTLRIPath))
+    {
+        Log("This is lenovo recovery image, mount VTLRI file.");
+        rc = MountVTLRI(VTLRIPath, VtoyDiskNum);
+    }
+    else
+    {
+        Log("This is normal image, mount ISO file.");
+        rc = MountIsoFile(IsoPath, VtoyDiskNum);
+    }
+
+    NewDrives = GetLogicalDrives();
+    Log("Drives after mount: 0x%x (0x%x)", NewDrives, (NewDrives ^ Drives));
+
+    MntLetter = 'A';
+    NewDrives = (NewDrives ^ Drives);
+    while (NewDrives)
+    {
+        if (NewDrives & 0x01)
         {
-            Log("This is lenovo recovery image, mount VTLRI file.");
-            rc = MountVTLRI(VTLRIPath, VtoyDiskNum);
-        }
-        else
-        {
-            Log("This is normal image, mount ISO file.");
-            rc = MountIsoFile(IsoPath, VtoyDiskNum);
-        }
-
-        NewDrives = GetLogicalDrives();
-        Log("Drives after mount: 0x%x (0x%x)", NewDrives, (NewDrives ^ Drives));
-
-        MntLetter = 'A';
-        NewDrives = (NewDrives ^ Drives);
-        while (NewDrives)
-        {
-            if (NewDrives & 0x01)
+            if ((NewDrives >> 1) == 0)
             {
-                if ((NewDrives >> 1) == 0)
-                {
-                    Log("The ISO file is mounted at %C:", MntLetter);
-                }
-                else
-                {
-                    Log("Maybe the ISO file is mounted at %C:", MntLetter);
-                }
-                break;
+                Log("The ISO file is mounted at %C:", MntLetter);
             }
-
-            NewDrives >>= 1;
-            MntLetter++;
+            else
+            {
+                Log("Maybe the ISO file is mounted at %C:", MntLetter);
+            }
+            break;
         }
 
-        Log("Mount ISO FILE: %s", rc == 0 ? "SUCCESS" : "FAILED");
+        NewDrives >>= 1;
+        MntLetter++;
+    }
 
-        //Windows 11 bypass check
-        if (g_windows_data.windows11_bypass_check == 1 || g_windows_data.windows11_bypass_nro == 1)
-        {
-            Windows11Bypass(IsoPath, MntLetter, g_windows_data.windows11_bypass_check, g_windows_data.windows11_bypass_nro);
-        }
+    Log("Mount ISO FILE: %s", rc == 0 ? "SUCCESS" : "FAILED");
+
+    //Windows 11 bypass check
+    if (g_windows_data.windows11_bypass_check == 1 || g_windows_data.windows11_bypass_nro == 1)
+    {
+        Windows11Bypass(IsoPath, MntLetter, g_windows_data.windows11_bypass_check, g_windows_data.windows11_bypass_nro);
+    }
 
     // for protect
     rc = DeleteVentoyPart2MountPoint(VtoyDiskNum);
