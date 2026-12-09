@@ -577,203 +577,67 @@ out:
     return bRet;
 }
 
-static int GetPhyDiskUUID(
-    const char LogicalDrive,
-    UINT8 *UUID,
-    UINT32 *DiskSig,
-    DISK_EXTENT *DiskExtent)
+static int GetPhyDiskUUID(const char LogicalDrive, UINT8 *UUID, UINT32 *DiskSig, DISK_EXTENT *DiskExtent)
 {
     BOOL Ret;
-    DWORD dwSize = 0;
+    DWORD dwSize;
     HANDLE Handle;
     VOLUME_DISK_EXTENTS DiskExtents;
     CHAR PhyPath[128];
     UINT8 SectorBuf[512];
 
-    Log("========== GetPhyDiskUUID START ==========");
-    Log("LogicalDrive: %C", LogicalDrive);
-    Log("UUID pointer: %p", UUID);
-    Log("DiskSig pointer: %p", DiskSig);
-    Log("DiskExtent pointer: %p", DiskExtent);
+    Log("GetPhyDiskUUID %C", LogicalDrive);
 
-    sprintf_s(PhyPath, sizeof(PhyPath),
-        "\\\\.\\%C:", LogicalDrive);
-
-    Log("Opening logical drive: %s", PhyPath);
-
-    Handle = CreateFileA(
-        PhyPath,
-        GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        0, OPEN_EXISTING, 0, 0);
-
+    sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\%C:", LogicalDrive);
+    Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("Could not open logical drive: %s error:%u",
-            PhyPath, GetLastError());
+        Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
         return 1;
     }
 
-    Log("Logical drive opened successfully");
-
-    memset(&DiskExtents, 0, sizeof(DiskExtents));
-
-    Ret = DeviceIoControl(
-        Handle,
+    Ret = DeviceIoControl(Handle,
         IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
         NULL,
         0,
         &DiskExtents,
-        (DWORD)sizeof(DiskExtents),
-        &dwSize,
+        (DWORD)(sizeof(DiskExtents)),
+        (LPDWORD)&dwSize,
         NULL);
-
-    Log("DeviceIoControl result:%d", Ret);
-    Log("DeviceIoControl dwSize:%u", dwSize);
-
-    if (!Ret)
+    if (!Ret || DiskExtents.NumberOfDiskExtents == 0)
     {
-        Log("DeviceIoControl failed, error:%u",
-            GetLastError());
+        Log("DeviceIoControl IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS failed, error:%u", GetLastError());
         CloseHandle(Handle);
         return 1;
     }
-
-    Log("NumberOfDiskExtents:%u",
-        DiskExtents.NumberOfDiskExtents);
-
-    if (DiskExtents.NumberOfDiskExtents == 0)
-    {
-        Log("No disk extents found");
-        CloseHandle(Handle);
-        return 1;
-    }
-
-    Log("DiskNumber:%u",
-        DiskExtents.Extents[0].DiskNumber);
-
-    Log("StartingOffset:%llu",
-        (ULONGLONG)DiskExtents.Extents[0].StartingOffset.QuadPart);
-
-    Log("ExtentLength:%llu",
-        (ULONGLONG)DiskExtents.Extents[0].ExtentLength.QuadPart);
-
-    memcpy(DiskExtent, DiskExtents.Extents,
-        sizeof(DISK_EXTENT));
-
     CloseHandle(Handle);
 
-    Log("%C: PhysicalDrive%d Offset:%llu",
-        LogicalDrive,
-        DiskExtents.Extents[0].DiskNumber,
-        (ULONGLONG)DiskExtents.Extents[0].StartingOffset.QuadPart);
+    memcpy(DiskExtent, DiskExtents.Extents, sizeof(DISK_EXTENT));
+    Log("%C: is in PhysicalDrive%d Offset:%llu", LogicalDrive, DiskExtents.Extents[0].DiskNumber,
+        (ULONGLONG)(DiskExtents.Extents[0].StartingOffset.QuadPart));
 
-    sprintf_s(PhyPath, sizeof(PhyPath),
-        "\\\\.\\PhysicalDrive%d",
-        DiskExtents.Extents[0].DiskNumber);
-
-    Log("Opening physical drive: %s", PhyPath);
-
-    Handle = CreateFileA(
-        PhyPath,
-        GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        0, OPEN_EXISTING, 0, 0);
-
+    sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskExtents.Extents[0].DiskNumber);
+    Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("Could not open physical drive: %s error:%u",
-            PhyPath, GetLastError());
+        Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
         return 1;
     }
 
-    Log("Physical drive opened successfully");
-
-    dwSize = 0;
-
-    Ret = ReadFile(
-        Handle,
-        SectorBuf,
-        sizeof(SectorBuf),
-        &dwSize,
-        NULL);
-
-    Log("ReadFile result:%d", Ret);
-    Log("PhysicalDrive sector read size:%u", dwSize);
-
-    if (!Ret || dwSize != sizeof(SectorBuf))
+    if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL))
     {
-        Log("ReadFile failed, dwSize:%u error:%u",
-            dwSize, GetLastError());
+        Log("ReadFile failed, dwSize:%u  error:%u", dwSize, GetLastError());
         CloseHandle(Handle);
         return 1;
     }
 
-    // MBR başlangıç kontrolü
-    Log("MBR bytes 0x000-0x00F:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0], SectorBuf[1],
-        SectorBuf[2], SectorBuf[3],
-        SectorBuf[4], SectorBuf[5],
-        SectorBuf[6], SectorBuf[7]);
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[8], SectorBuf[9],
-        SectorBuf[10], SectorBuf[11],
-        SectorBuf[12], SectorBuf[13],
-        SectorBuf[14], SectorBuf[15]);
-
-    // UUID: 0x1A8-0x1B7
-    memcpy(UUID, SectorBuf + 0x1A8, 16);
-
-    Log("Custom MBR UUID address: 0x1A8");
-    Log("Custom MBR UUID bytes:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        UUID[0], UUID[1], UUID[2], UUID[3],
-        UUID[4], UUID[5], UUID[6], UUID[7]);
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        UUID[8], UUID[9], UUID[10], UUID[11],
-        UUID[12], UUID[13], UUID[14], UUID[15]);
-
-    // Özel MBR verisi: 0x1B8-0x1C7
-    Log("Custom MBR data at 0x1B8:");
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0x1B8], SectorBuf[0x1B9],
-        SectorBuf[0x1BA], SectorBuf[0x1BB],
-        SectorBuf[0x1BC], SectorBuf[0x1BD],
-        SectorBuf[0x1BE], SectorBuf[0x1BF]);
-
-    Log("%02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0x1C0], SectorBuf[0x1C1],
-        SectorBuf[0x1C2], SectorBuf[0x1C3],
-        SectorBuf[0x1C4], SectorBuf[0x1C5],
-        SectorBuf[0x1C6], SectorBuf[0x1C7]);
-
+    memcpy(UUID, SectorBuf + 0x180, 16);
     if (DiskSig)
     {
         memcpy(DiskSig, SectorBuf + 0x1B8, 4);
-
-        Log("DiskSig address: 0x1B8");
-        Log("DiskSig value: %08X", *DiskSig);
     }
-    else
-    {
-        Log("DiskSig pointer is NULL");
-    }
-
-    // MBR bitiş imzası
-    Log("MBR end signature: %02X %02X",
-        SectorBuf[0x1FE],
-        SectorBuf[0x1FF]);
 
     CloseHandle(Handle);
-
-    Log("========== GetPhyDiskUUID END ==========");
-
     return 0;
 }
 
