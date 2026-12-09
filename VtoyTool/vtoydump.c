@@ -499,7 +499,7 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
             read(fd, mbr, sizeof(mbr));
             close(fd);
 
-            if (memcmp(mbr + 0x1B0, check, 8) == 0)
+            if (memcmp(mbr + 0x1B8, check, 8) == 0)
             {
                 printf("/dev/%s", diskname);
                 return 0;                
