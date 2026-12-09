@@ -3106,7 +3106,6 @@ fail:
     VENTOY_CMD_RETURN(GRUB_ERR_NONE);
 }
 
-
 int ventoy_get_disk_guid(
     const char *filename,
     grub_uint8_t *guid,
@@ -3117,6 +3116,8 @@ int ventoy_get_disk_guid(
     char *pos;
     char *pos2;
     int i;
+    int guid_error;
+    int signature_error;
 
     grub_printf("\n====== GET DISK GUID DIAG ======\n");
     grub_printf("filename = <%s>\n", filename);
@@ -3148,77 +3149,82 @@ int ventoy_get_disk_guid(
 
     disk = grub_disk_open(pos);
 
-    if (disk)
-    {
-        grub_printf("disk opened successfully\n");
-        grub_printf("disk name = <%s>\n", disk->name);
-        grub_printf("disk id = 0x%lX\n", disk->id);
-        grub_printf("sector size = %u\n",
-            (1 << disk->log_sector_size));
-        grub_printf("total sectors = %llu\n",
-            (unsigned long long)disk->total_sectors);
-
-        grub_memset(guid, 0, 16);
-        grub_memset(signature, 0, 4);
-
-        grub_printf("Reading MBR GUID area...\n");
-
-        if (grub_disk_read(disk, 0, 0x1A8, 16, guid))
-        {
-            grub_printf("GUID READ FAILED\n");
-        }
-        else
-        {
-            grub_printf("GUID READ SUCCESS\n");
-        }
-
-        grub_printf("Reading MBR signature area...\n");
-
-        if (grub_disk_read(disk, 0, 0x1B8, 4, signature))
-        {
-            grub_printf("SIGNATURE READ FAILED\n");
-        }
-        else
-        {
-            grub_printf("SIGNATURE READ SUCCESS\n");
-        }
-
-        grub_printf("\nGUID bytes = ");
-
-        for (i = 0; i < 16; i++)
-        {
-            grub_printf("%02X ", guid[i]);
-        }
-
-        grub_printf("\nSignature bytes = ");
-
-        for (i = 0; i < 4; i++)
-        {
-            grub_printf("%02X ", signature[i]);
-        }
-
-        grub_printf("\n");
-
-        grub_disk_close(disk);
-    }
-    else
+    if (!disk)
     {
         grub_printf("ERROR: grub_disk_open FAILED\n");
         grub_free(device_name);
         goto fail;
     }
 
-    grub_free(device_name);
+    grub_printf("\n===== DISK IDENTIFICATION =====\n");
+    grub_printf("Physical disk = <%s>\n", disk->name);
+    grub_printf("Disk ID = 0x%lX\n", disk->id);
+    grub_printf("Sector size = %u\n",
+        (1U << disk->log_sector_size));
+
+    grub_printf("Total sectors = %llu\n",
+        (unsigned long long)disk->total_sectors);
 
     grub_printf("================================\n");
+
+    grub_memset(guid, 0, 16);
+    grub_memset(signature, 0, 4);
+
+    /* Read custom GUID from MBR offset 0x180 */
+    grub_printf("\nReading GUID at MBR offset 0x180...\n");
+
+    guid_error = grub_disk_read(disk, 0, 0x180, 16, guid);
+
+    grub_printf("GUID read result = %d\n", guid_error);
+
+    grub_printf("GUID RAW: ");
+
+    for (i = 0; i < 16; i++)
+        grub_printf("%02X ", guid[i]);
+
+    grub_printf("\n");
+
+    /* Read disk signature from MBR offset 0x1B8 */
+    grub_printf("\nReading signature at MBR offset 0x1B8...\n");
+
+    signature_error = grub_disk_read(
+        disk, 0, 0x1B8, 4, signature);
+
+    grub_printf("Signature read result = %d\n", signature_error);
+
+    grub_printf("SIGNATURE RAW: ");
+
+    for (i = 0; i < 4; i++)
+        grub_printf("%02X ", signature[i]);
+
+    grub_printf("\n");
+
+    grub_printf("\n===== READ RESULT =====\n");
+
+    if (guid_error || signature_error)
+    {
+        grub_printf("MBR READ FAILED\n");
+    }
+    else
+    {
+        grub_printf("GUID READ SUCCESS\n");
+        grub_printf("SIGNATURE READ SUCCESS\n");
+    }
+
+    grub_printf("=======================\n");
+
+    grub_disk_close(disk);
+    grub_free(device_name);
+
     grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
     grub_getkey();
 
-    return 0;
+    return (guid_error || signature_error) ? 1 : 0;
 
 fail:
     grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
     grub_getkey();
+
     return 1;
 }
 
