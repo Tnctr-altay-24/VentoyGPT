@@ -309,38 +309,123 @@ int vtoy_find_disk_by_guid(ventoy_os_param *param, char *diskname)
 {
     int rc = 0;
     int count = 0;
-    DIR* dir = NULL;
-    struct dirent* p = NULL;
+    DIR *dir = NULL;
+    struct dirent *p = NULL;
+
     uint8_t vtguid[16];
     uint8_t vtsig[16];
 
     dir = opendir("/sys/block");
     if (!dir)
     {
+        debug("opendir /sys/block failed: %d\n", errno);
         return 0;
     }
-    
+
+    debug("\n");
+    debug("============================================\n");
+    debug("       VENTOY DISK GUID DEBUG\n");
+    debug("============================================\n");
+
+    /* Expected GUID from ventoy_os_param */
+    debug("\nExpected /dev/ventoy GUID:\n");
+
+    for (int i = 0; i < 16; i++)
+    {
+        debug("%02X ", param->vtoy_disk_guid[i]);
+    }
+
+    /* Expected disk signature */
+    debug("\n\nExpected /dev/ventoy Signature:\n");
+
+    for (int i = 0; i < 4; i++)
+    {
+        debug("%02X ", param->vtoy_disk_signature[i]);
+    }
+
+    debug("\n");
+
+    debug("\n============================================\n");
+
     while ((p = readdir(dir)) != NULL)
     {
         if (!vtoy_is_possible_blkdev(p->d_name))
         {
-            debug("disk %s is filted by name\n", p->d_name);        
+            debug("Disk %s filtered by name\n", p->d_name);
             continue;
         }
-    
+
         memset(vtguid, 0, sizeof(vtguid));
         memset(vtsig, 0, sizeof(vtsig));
+
         rc = vtoy_get_disk_guid(p->d_name, vtguid, vtsig);
-        if (rc == 0 && memcmp(vtguid, param->vtoy_disk_guid, 16) == 0 && 
-            memcmp(vtsig, param->vtoy_disk_signature, 4) == 0)
+
+        debug("\n--------------------------------------------\n");
+        debug("Physical disk: %s\n", p->d_name);
+        debug("Read result: %d\n", rc);
+
+        if (rc == 0)
         {
-            sprintf(diskname, "%s", p->d_name);
-            count++;
+            debug("\nDisk GUID [0x180 - 0x18F]:\n");
+
+            for (int i = 0; i < 16; i++)
+            {
+                debug("%02X ", vtguid[i]);
+            }
+
+            debug("\n\nDisk Signature [0x1B8 - 0x1BB]:\n");
+
+            for (int i = 0; i < 4; i++)
+            {
+                debug("%02X ", vtsig[i]);
+            }
+
+            debug("\n");
+
+            int guid_match =
+                (memcmp(vtguid, param->vtoy_disk_guid, 16) == 0);
+
+            int sig_match =
+                (memcmp(vtsig, param->vtoy_disk_signature, 4) == 0);
+
+            debug("\nGUID match: %s\n",
+                  guid_match ? "YES" : "NO");
+
+            debug("Signature match: %s\n",
+                  sig_match ? "YES" : "NO");
+
+            if (guid_match && sig_match)
+            {
+                sprintf(diskname, "%s", p->d_name);
+                count++;
+
+                debug("\n*** DISK MATCHED: %s ***\n", diskname);
+            }
+            else
+            {
+                debug("\nDisk does not match Ventoy parameters.\n");
+            }
         }
+        else
+        {
+            debug("Failed to read disk information.\n");
+        }
+
+        debug("\nPress any key to continue...\n");
+        getkey();
     }
+
     closedir(dir);
-    
-    return count;    
+
+    debug("\n============================================\n");
+    debug("Total matched disks: %d\n", count);
+    debug("Selected disk: %s\n", count ? diskname : "NONE");
+    debug("============================================\n");
+
+    debug("\nPress any key to continue...\n");
+    getkey();
+
+    return count;
 }
 
 static int vtoy_find_disk_by_sig(uint8_t *sig, char *diskname)
@@ -407,30 +492,65 @@ static int vtoy_printf_fs(ventoy_os_param *param)
 static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
 {
     int cnt = 0;
+    int fd = -1;
+    int i;
     uint8_t disk_sig[4];
     uint8_t mbr[512];
-    int fd = -1;
+    ssize_t rd;
     char diskpath[128];
 
-    static const uint8_t MbrTail[16] = {
-        0xAD, 0xDE, 0x06, 0x3C,
+    /* Custom MBR GUID: 0x180 - 0x18F */
+    static const uint8_t MbrGuid[16] = {
         0x00, 0x00, 0x00, 0x00,
-        0x02, 0x00, 0xEE, 0xFE,
-        0x7F, 0x80, 0x01, 0x00
+        0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00
     };
 
+    /* Custom MBR data: 0x1B0 - 0x1CF */
+    static const uint8_t MbrTail[32] = {
+        /* 0x1B0 - 0x1B7 */
+        0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+
+        /* 0x1B8 - 0x1BB: Disk signature */
+        0xAD, 0xDE, 0x06, 0x3C,
+
+        /* 0x1BC - 0x1BF */
+        0x00, 0x00, 0x00, 0x00,
+
+        /* 0x1C0 - 0x1CF */
+        0x02, 0x00, 0xEE, 0xFE,
+        0x7F, 0x80, 0x01, 0x00,
+        0x00, 0x00, 0xFF, 0xFF,
+        0xFF, 0xFF, 0x00, 0x00
+    };
+
+    /* Get disk signature */
     memcpy(disk_sig, param->vtoy_reserved + 7, 4);
 
-    debug("vlnk disk sig: %02x %02x %02x %02x\n",
-        disk_sig[0], disk_sig[1],
-        disk_sig[2], disk_sig[3]);
+    debug("\n========== VTOY VLNK CHECK ==========\n");
+
+    debug("Expected disk signature: ");
+    for (i = 0; i < 4; i++)
+        debug("%02X ", disk_sig[i]);
+
+    debug("\nExpected MBR GUID: ");
+    for (i = 0; i < 16; i++)
+        debug("%02X ", MbrGuid[i]);
+
+    debug("\n");
 
     cnt = vtoy_find_disk_by_sig(disk_sig, diskname);
+
+    debug("Disk search count: %d\n", cnt);
 
     if (cnt == 1)
     {
         snprintf(diskpath, sizeof(diskpath),
-            "/dev/%s", diskname);
+                 "/dev/%s", diskname);
+
+        debug("Checking disk: %s\n", diskpath);
 
         fd = open(diskpath, O_RDONLY | O_BINARY);
 
@@ -438,34 +558,75 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
         {
             memset(mbr, 0, sizeof(mbr));
 
-            if (read(fd, mbr, sizeof(mbr)) != sizeof(mbr))
-            {
-                close(fd);
-                fd = -1;
-                goto out;
-            }
+            rd = pread(fd, mbr, sizeof(mbr), 0);
 
             close(fd);
             fd = -1;
 
-            if (memcmp(mbr, g_check_mbr_data, 0x30) != 0)
+            debug("MBR read size: %ld\n", (long)rd);
+
+            if (rd != sizeof(mbr))
                 goto out;
 
-            if (memcmp(mbr + 0x1B0, MbrTail, 16) != 0)
+            /* Check custom MBR GUID */
+            debug("Read MBR GUID [0x180]: ");
+
+            for (i = 0; i < 16; i++)
+                debug("%02X ", mbr[0x180 + i]);
+
+            debug("\n");
+
+            if (memcmp(mbr + 0x180, MbrGuid, sizeof(MbrGuid)) != 0)
+            {
+                debug("MBR GUID check FAILED\n");
                 goto out;
+            }
 
-            debug("Custom MBR check successful: /dev/%s\n", diskname);
+            debug("MBR GUID check OK\n");
 
-            printf("/dev/%s", diskname);
+            /* Check custom MBR data */
+            debug("Read MBR tail [0x1B0]: ");
+
+            for (i = 0; i < sizeof(MbrTail); i++)
+                debug("%02X ", mbr[0x1B0 + i]);
+
+            debug("\n");
+
+            if (memcmp(mbr + 0x1B0, MbrTail, sizeof(MbrTail)) != 0)
+            {
+                debug("MBR tail check FAILED\n");
+                goto out;
+            }
+
+            debug("MBR tail check OK\n");
+
+            debug("\nCustom MBR check SUCCESSFUL: %s\n",
+                  diskpath);
+
+            debug("Press any key to continue...\n");
+            getkey();
+
+            printf("%s", diskpath);
             return 0;
+        }
+        else
+        {
+            debug("Failed to open %s: %d\n",
+                  diskpath, errno);
         }
     }
 
 out:
+
     if (fd >= 0)
         close(fd);
 
-    debug("find count=%d\n", cnt);
+    debug("\nVlnk disk check FAILED\n");
+    debug("Find count: %d\n", cnt);
+
+    debug("Press any key to continue...\n");
+    getkey();
+
     printf("unknown");
 
     return 1;
