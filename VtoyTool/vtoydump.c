@@ -380,123 +380,38 @@ int vtoy_find_disk_by_guid(ventoy_os_param *param, char *diskname)
 {
     int rc = 0;
     int count = 0;
-    DIR *dir = NULL;
-    struct dirent *p = NULL;
-
+    DIR* dir = NULL;
+    struct dirent* p = NULL;
     uint8_t vtguid[16];
     uint8_t vtsig[16];
 
     dir = opendir("/sys/block");
     if (!dir)
     {
-        debug("opendir /sys/block failed: %d\n", errno);
         return 0;
     }
-
-    debug("\n");
-    debug("============================================\n");
-    debug("       VENTOY DISK GUID DEBUG\n");
-    debug("============================================\n");
-
-    /* Expected GUID from ventoy_os_param */
-    debug("\nExpected /dev/ventoy GUID:\n");
-
-    for (int i = 0; i < 16; i++)
-    {
-        debug("%02X ", param->vtoy_disk_guid[i]);
-    }
-
-    /* Expected disk signature */
-    debug("\n\nExpected /dev/ventoy Signature:\n");
-
-    for (int i = 0; i < 4; i++)
-    {
-        debug("%02X ", param->vtoy_disk_signature[i]);
-    }
-
-    debug("\n");
-
-    debug("\n============================================\n");
-
+    
     while ((p = readdir(dir)) != NULL)
     {
         if (!vtoy_is_possible_blkdev(p->d_name))
         {
-            debug("Disk %s filtered by name\n", p->d_name);
+            debug("disk %s is filted by name\n", p->d_name);        
             continue;
         }
-
+    
         memset(vtguid, 0, sizeof(vtguid));
         memset(vtsig, 0, sizeof(vtsig));
-
         rc = vtoy_get_disk_guid(p->d_name, vtguid, vtsig);
-
-        debug("\n--------------------------------------------\n");
-        debug("Physical disk: %s\n", p->d_name);
-        debug("Read result: %d\n", rc);
-
-        if (rc == 0)
+        if (rc == 0 && memcmp(vtguid, param->vtoy_disk_guid, 16) == 0 && 
+            memcmp(vtsig, param->vtoy_disk_signature, 4) == 0)
         {
-            debug("\nDisk GUID [0x180 - 0x18F]:\n");
-
-            for (int i = 0; i < 16; i++)
-            {
-                debug("%02X ", vtguid[i]);
-            }
-
-            debug("\n\nDisk Signature [0x1B8 - 0x1BB]:\n");
-
-            for (int i = 0; i < 4; i++)
-            {
-                debug("%02X ", vtsig[i]);
-            }
-
-            debug("\n");
-
-            int guid_match =
-                (memcmp(vtguid, param->vtoy_disk_guid, 16) == 0);
-
-            int sig_match =
-                (memcmp(vtsig, param->vtoy_disk_signature, 4) == 0);
-
-            debug("\nGUID match: %s\n",
-                  guid_match ? "YES" : "NO");
-
-            debug("Signature match: %s\n",
-                  sig_match ? "YES" : "NO");
-
-            if (guid_match && sig_match)
-            {
-                sprintf(diskname, "%s", p->d_name);
-                count++;
-
-                debug("\n*** DISK MATCHED: %s ***\n", diskname);
-            }
-            else
-            {
-                debug("\nDisk does not match Ventoy parameters.\n");
-            }
+            sprintf(diskname, "%s", p->d_name);
+            count++;
         }
-        else
-        {
-            debug("Failed to read disk information.\n");
-        }
-
-        debug("\nPress any key to continue...\n");
-        getkey();
     }
-
     closedir(dir);
-
-    debug("\n============================================\n");
-    debug("Total matched disks: %d\n", count);
-    debug("Selected disk: %s\n", count ? diskname : "NONE");
-    debug("============================================\n");
-
-    debug("\nPress any key to continue...\n");
-    getkey();
-
-    return count;
+    
+    return count;    
 }
 
 static int vtoy_find_disk_by_sig(uint8_t *sig, char *diskname)
