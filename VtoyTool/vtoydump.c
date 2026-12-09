@@ -563,143 +563,41 @@ static int vtoy_printf_fs(ventoy_os_param *param)
 static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
 {
     int cnt = 0;
-    int fd = -1;
-    int i;
     uint8_t disk_sig[4];
     uint8_t mbr[512];
-    ssize_t rd;
+    int fd = -1;
     char diskpath[128];
-
-    /* Custom MBR GUID: 0x180 - 0x18F */
-    static const uint8_t MbrGuid[16] = {
-        0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00
-    };
-
-    /* Custom MBR data: 0x1B0 - 0x1CF */
-    static const uint8_t MbrTail[32] = {
-        /* 0x1B0 - 0x1B7 */
-        0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00,
-
-        /* 0x1B8 - 0x1BB: Disk signature */
-        0xAD, 0xDE, 0x06, 0x3C,
-
-        /* 0x1BC - 0x1BF */
-        0x00, 0x00, 0x00, 0x00,
-
-        /* 0x1C0 - 0x1CF */
-        0x02, 0x00, 0xEE, 0xFE,
-        0x7F, 0x80, 0x01, 0x00,
-        0x00, 0x00, 0xFF, 0xFF,
-        0xFF, 0xFF, 0x00, 0x00
-    };
-
-    /* Get disk signature */
+    uint8_t check[8] = { 0x00, 0x00, 0x00, 0x00, 0xAD, 0xDE, 0x06, 0x3C };
+    
     memcpy(disk_sig, param->vtoy_reserved + 7, 4);
 
-    debug("\n========== VTOY VLNK CHECK ==========\n");
-
-    debug("Expected disk signature: ");
-    for (i = 0; i < 4; i++)
-        debug("%02X ", disk_sig[i]);
-
-    debug("\nExpected MBR GUID: ");
-    for (i = 0; i < 16; i++)
-        debug("%02X ", MbrGuid[i]);
-
-    debug("\n");
+    debug("vlnk disk sig: %02x %02x %02x %02x \n", disk_sig[0], disk_sig[1], disk_sig[2], disk_sig[3]);
 
     cnt = vtoy_find_disk_by_sig(disk_sig, diskname);
-
-    debug("Disk search count: %d\n", cnt);
-
     if (cnt == 1)
     {
-        snprintf(diskpath, sizeof(diskpath),
-                 "/dev/%s", diskname);
-
-        debug("Checking disk: %s\n", diskpath);
-
+        snprintf(diskpath, sizeof(diskpath), "/dev/%s", diskname);
         fd = open(diskpath, O_RDONLY | O_BINARY);
-
         if (fd >= 0)
         {
             memset(mbr, 0, sizeof(mbr));
-
-            rd = pread(fd, mbr, sizeof(mbr), 0);
-
+            read(fd, mbr, sizeof(mbr));
             close(fd);
-            fd = -1;
 
-            debug("MBR read size: %ld\n", (long)rd);
-
-            if (rd != sizeof(mbr))
-                goto out;
-
-            /* Check custom MBR GUID */
-            debug("Read MBR GUID [0x180]: ");
-
-            for (i = 0; i < 16; i++)
-                debug("%02X ", mbr[0x180 + i]);
-
-            debug("\n");
-
-            if (memcmp(mbr + 0x180, MbrGuid, sizeof(MbrGuid)) != 0)
+            if (memcmp(mbr + 0x1B0, check, 8) == 0)
             {
-                debug("MBR GUID check FAILED\n");
-                goto out;
+                printf("/dev/%s", diskname);
+                return 0;                
             }
-
-            debug("MBR GUID check OK\n");
-
-            /* Check custom MBR data */
-            debug("Read MBR tail [0x1B0]: ");
-
-            for (i = 0; i < sizeof(MbrTail); i++)
-                debug("%02X ", mbr[0x1B0 + i]);
-
-            debug("\n");
-
-            if (memcmp(mbr + 0x1B0, MbrTail, sizeof(MbrTail)) != 0)
+            else
             {
-                debug("MBR tail check FAILED\n");
-                goto out;
+                debug("check data failed /dev/%s\n", diskname);
             }
-
-            debug("MBR tail check OK\n");
-
-            debug("\nCustom MBR check SUCCESSFUL: %s\n",
-                  diskpath);
-
-            debug("Press any key to continue...\n");
-            getkey();
-
-            printf("%s", diskpath);
-            return 0;
-        }
-        else
-        {
-            debug("Failed to open %s: %d\n",
-                  diskpath, errno);
         }
     }
 
-out:
-
-    if (fd >= 0)
-        close(fd);
-
-    debug("\nVlnk disk check FAILED\n");
-    debug("Find count: %d\n", cnt);
-
-    debug("Press any key to continue...\n");
-    getkey();
-
+    debug("find count=%d\n", cnt);
     printf("unknown");
-
     return 1;
 }
 
@@ -725,7 +623,6 @@ static int vtoy_check_iso_path_alpnum(ventoy_os_param *param)
 
     return 0;
 }
-
 
 static int vtoy_check_device(ventoy_os_param *param, const char *device)
 {
