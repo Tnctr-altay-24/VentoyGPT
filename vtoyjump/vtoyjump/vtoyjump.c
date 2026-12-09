@@ -2332,7 +2332,7 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
 
     CloseHandle(Handle);
 
-    if (memcmp(SectorBuf + 0x1B0, check, 8) == 0)
+    if (memcmp(SectorBuf + 0x1B8, check, 8) == 0)
     {
         return TRUE;
     }
