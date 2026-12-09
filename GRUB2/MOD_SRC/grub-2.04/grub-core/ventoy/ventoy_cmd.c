@@ -3119,33 +3119,7 @@ int ventoy_get_disk_guid(
     int guid_error;
     int signature_error;
 
-	grub_printf("\n===== OS PARAM DIAG =====\n");
-
-grub_printf("GUID:\n");
-
-for (i = 0; i < 16; i++)
-{
-    grub_printf("%02X ", param->vtoy_disk_guid[i]);
-}
-
-grub_printf("\nSIGNATURE:\n");
-
-for (i = 0; i < 4; i++)
-{
-    grub_printf("%02X ", param->vtoy_disk_signature[i]);
-}
-
-grub_printf("\nRESERVED SIGNATURE:\n");
-
-for (i = 7; i < 11; i++)
-{
-    grub_printf("%02X ", param->vtoy_reserved[i]);
-}
-
-grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
-grub_getkey();
-    
-	grub_printf("\n====== GET DISK GUID DIAG ======\n");
+    grub_printf("\n====== GET DISK GUID DIAG ======\n");
     grub_printf("filename = <%s>\n", filename);
 
     device_name = grub_file_get_device_name(filename);
@@ -3163,10 +3137,10 @@ grub_getkey();
     if (pos[0] == '(')
         pos++;
 
-    pos2 = grub_strchr(pos, ',');
+    pos2 = grub_strstr(pos, ",");
 
     if (!pos2)
-        pos2 = grub_strchr(pos, ')');
+        pos2 = grub_strstr(pos, ")");
 
     if (pos2)
         *pos2 = 0;
@@ -3184,15 +3158,16 @@ grub_getkey();
 
     grub_printf("\n===== DISK IDENTIFICATION =====\n");
     grub_printf("Physical disk = <%s>\n", disk->name);
-    grub_printf("Disk ID = 0x%lX\n", disk->id);
     grub_printf("Sector size = %u\n",
         (1U << disk->log_sector_size));
 
     grub_printf("Total sectors = %llu\n",
         (unsigned long long)disk->total_sectors);
 
+    grub_printf("================================\n");
+
     grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
-	grub_getkey();
+    grub_getkey();
 
     grub_memset(guid, 0, 16);
     grub_memset(signature, 0, 4);
@@ -3200,16 +3175,20 @@ grub_getkey();
     /* Read custom GUID from MBR offset 0x180 */
     grub_printf("\nReading GUID at MBR offset 0x180...\n");
 
-    guid_error = grub_disk_read(disk, 0, 0x180, 16, guid);
+    guid_error = grub_disk_read(
+        disk, 0, 0x180, 16, guid);
 
     grub_printf("GUID read result = %d\n", guid_error);
 
-    grub_printf("GUID RAW: ");
+    grub_printf("GUID RAW:\n");
 
     for (i = 0; i < 16; i++)
         grub_printf("%02X ", guid[i]);
 
     grub_printf("\n");
+
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
 
     /* Read disk signature from MBR offset 0x1B8 */
     grub_printf("\nReading signature at MBR offset 0x1B8...\n");
@@ -3217,9 +3196,10 @@ grub_getkey();
     signature_error = grub_disk_read(
         disk, 0, 0x1B8, 4, signature);
 
-    grub_printf("Signature read result = %d\n", signature_error);
+    grub_printf("Signature read result = %d\n",
+        signature_error);
 
-    grub_printf("SIGNATURE RAW: ");
+    grub_printf("SIGNATURE RAW:\n");
 
     for (i = 0; i < 4; i++)
         grub_printf("%02X ", signature[i]);
