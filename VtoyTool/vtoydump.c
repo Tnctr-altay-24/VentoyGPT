@@ -153,38 +153,109 @@ static void vtoy_dump_os_param(ventoy_os_param *param)
     printf("\n");
 }
 
-static int vtoy_get_disk_guid(const char *diskname, uint8_t *vtguid, uint8_t *vtsig)
+static int vtoy_get_disk_guid(
+    const char *diskname,
+    uint8_t *vtguid,
+    uint8_t *vtsig)
 {
-    int i = 0;
-    int fd = 0;
+    int fd = -1;
+    int i;
+    int saved_errno = 0;
+
+    ssize_t guid_read = -1;
+    ssize_t sig_read = -1;
+
     char devdisk[128] = {0};
 
-    snprintf(devdisk, sizeof(devdisk) - 1, "/dev/%s", diskname);
-    
-    fd = open(devdisk, O_RDONLY | O_BINARY);
-    if (fd >= 0)
-    {
-        lseek(fd, 0x180, SEEK_SET);
-        read(fd, vtguid, 16);
-        
-        lseek(fd, 0x1b8, SEEK_SET);
-        read(fd, vtsig, 4);
-        close(fd);
+    memset(vtguid, 0, 16);
+    memset(vtsig, 0, 4);
 
-        debug("GUID for %s: <", devdisk);
-        for (i = 0; i < 16; i++)
-        {
-            debug("%02x", vtguid[i]);
-        }
-        debug(">\n");
-        
-        return 0;
-    }
-    else
+    snprintf(devdisk, sizeof(devdisk),
+             "/dev/%s", diskname);
+
+    printf("\n========== GET DISK GUID DIAG ==========\n");
+    printf("Physical disk: %s\n", devdisk);
+
+    fd = open(devdisk, O_RDONLY | O_BINARY);
+
+    if (fd < 0)
     {
-        debug("failed to open %s %d\n", devdisk, errno);
-        return errno;
+        saved_errno = errno;
+
+        printf("DISK OPEN FAILED: %d\n", saved_errno);
+        printf("Press any key...\n");
+        getkey();
+
+        return saved_errno;
     }
+
+    printf("DISK OPEN SUCCESS\n");
+
+    guid_read = pread(fd, vtguid, 16, 0x180);
+
+    if (guid_read < 0)
+        saved_errno = errno;
+
+    printf("\nGUID READ BYTES: %ld / 16\n",
+           (long)guid_read);
+
+    printf("GUID RAW: ");
+
+    for (i = 0; i < 16; i++)
+        printf("%02X ", vtguid[i]);
+
+    printf("\n");
+
+    sig_read = pread(fd, vtsig, 4, 0x1B8);
+
+    if (sig_read < 0 && saved_errno == 0)
+        saved_errno = errno;
+
+    printf("\nSIGNATURE READ BYTES: %ld / 4\n",
+           (long)sig_read);
+
+    printf("SIGNATURE RAW: ");
+
+    for (i = 0; i < 4; i++)
+        printf("%02X ", vtsig[i]);
+
+    printf("\n");
+
+    close(fd);
+
+    if (guid_read != 16 || sig_read != 4)
+    {
+        printf("\nMBR READ FAILED\n");
+        printf("Error: %d\n", saved_errno);
+        printf("Press any key...\n");
+
+        getkey();
+
+        return saved_errno ? saved_errno : EIO;
+    }
+
+    printf("\nGUID READ SUCCESS\n");
+    printf("SIGNATURE READ SUCCESS\n");
+
+    printf("\n========== FINAL RESULT ==========\n");
+    printf("Disk: %s\n", devdisk);
+
+    printf("GUID: ");
+
+    for (i = 0; i < 16; i++)
+        printf("%02X ", vtguid[i]);
+
+    printf("\nSIGNATURE: ");
+
+    for (i = 0; i < 4; i++)
+        printf("%02X ", vtsig[i]);
+
+    printf("\n==================================\n");
+
+    printf("\nPress any key to continue...\n");
+    getkey();
+
+    return 0;
 }
 
 static unsigned long long vtoy_get_disk_size_in_byte(const char *disk)
