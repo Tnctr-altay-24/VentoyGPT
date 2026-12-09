@@ -3119,7 +3119,33 @@ int ventoy_get_disk_guid(
     int guid_error;
     int signature_error;
 
-    grub_printf("\n====== GET DISK GUID DIAG ======\n");
+	grub_printf("\n===== OS PARAM DIAG =====\n");
+
+grub_printf("GUID:\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%02X ", param->vtoy_disk_guid[i]);
+}
+
+grub_printf("\nSIGNATURE:\n");
+
+for (i = 0; i < 4; i++)
+{
+    grub_printf("%02X ", param->vtoy_disk_signature[i]);
+}
+
+grub_printf("\nRESERVED SIGNATURE:\n");
+
+for (i = 7; i < 11; i++)
+{
+    grub_printf("%02X ", param->vtoy_reserved[i]);
+}
+
+grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+grub_getkey();
+    
+	grub_printf("\n====== GET DISK GUID DIAG ======\n");
     grub_printf("filename = <%s>\n", filename);
 
     device_name = grub_file_get_device_name(filename);
@@ -3165,7 +3191,8 @@ int ventoy_get_disk_guid(
     grub_printf("Total sectors = %llu\n",
         (unsigned long long)disk->total_sectors);
 
-    grub_printf("================================\n");
+    grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+	grub_getkey();
 
     grub_memset(guid, 0, 16);
     grub_memset(signature, 0, 4);
