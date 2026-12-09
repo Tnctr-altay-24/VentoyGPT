@@ -2449,68 +2449,31 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
     CHAR PhyPath[128];
     UINT8 SectorBuf[512];
     HANDLE Handle;
+    UINT8 check[16] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xAD, 0xDE, 0x06, 0x3C, 0x00, 0x00, 0x00, 0x00 };
 
-    Log("==================================================");
-    Log("[DEBUG] CheckVentoyDisk STARTED for PhysicalDrive%d", DiskNum);
-    Log("==================================================");
-
-    // 1. Sürücü yolunu oluştur ve açmayı dene
     sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskNum);
-    Log("[DEBUG] Target path: %s", PhyPath);
-
-    Handle = CreateFileA(
-        PhyPath,
-        GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        0,
-        OPEN_EXISTING,
-        0,
-        0
-    );
-
+    Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("[ERROR] CreateFileA FAILED for %s. LastError: %u", PhyPath, GetLastError());
+        Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
         return FALSE;
     }
-    Log("[SUCCESS] Disk handle opened successfully for PhysicalDrive%d", DiskNum);
 
-    // 2. MBR / 0. Sektörü oku
-    ZeroMemory(SectorBuf, sizeof(SectorBuf));
     if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL))
     {
-        Log("[ERROR] ReadFile FAILED! LastError: %u", GetLastError());
+        Log("ReadFile failed, dwSize:%u  error:%u", dwSize, GetLastError());
         CloseHandle(Handle);
         return FALSE;
     }
 
-    Log("[SUCCESS] ReadFile completed. Requested: 512 bytes, Read: %u bytes", dwSize);
     CloseHandle(Handle);
 
-    // 3. Kritik Sektör Alanlarını Logla (Hex Dökümü)
-    Log("[DEBUG] --- SECTOR BUFFER DUMP ---");
-    Log("[DEBUG] Offset 0x000 (First 16 bytes): %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0], SectorBuf[1], SectorBuf[2], SectorBuf[3], SectorBuf[4], SectorBuf[5], SectorBuf[6], SectorBuf[7],
-        SectorBuf[8], SectorBuf[9], SectorBuf[10], SectorBuf[11], SectorBuf[12], SectorBuf[13], SectorBuf[14], SectorBuf[15]);
+    if (memcmp(SectorBuf + 0x1B0, check, 16) == 0)
+    {
+        return TRUE;
+    }
 
-    Log("[DEBUG] Offset 0x190 (Old Ventoy Signature area): %02X %02X %02X %02X %02X %02X %02X %02X",
-        SectorBuf[0x190], SectorBuf[0x191], SectorBuf[0x192], SectorBuf[0x193],
-        SectorBuf[0x194], SectorBuf[0x195], SectorBuf[0x196], SectorBuf[0x197]);
-
-    Log("[DEBUG] Offset 0x1B8 (Disk Signature / MBR Tail): %02X %02X %02X %02X %02X %02X %02X %02X ...",
-        SectorBuf[0x1B8], SectorBuf[0x1B9], SectorBuf[0x1BA], SectorBuf[0x1BB],
-        SectorBuf[0x1BC], SectorBuf[0x1BD], SectorBuf[0x1BE], SectorBuf[0x1BF]);
-
-    Log("[DEBUG] Offset 0x1FE-1FF (MBR Boot Signature): %02X %02X (Expected: 55 AA)",
-        SectorBuf[0x1FE], SectorBuf[0x1FF]);
-    Log("[DEBUG] --- END SECTOR DUMP ---");
-
-    // 4. Şimdilik hata ayıklama amaçlı her durumda TRUE dönüyoruz
-    // Böylece vlnk / sanal sürücü tetikleme aşamasına geçip sonraki logları yakalayabileceğiz.
-    Log("[INFO] CheckVentoyDisk bypassed & returning TRUE for deep trace analysis.");
-    Log("==================================================");
-
-    return TRUE;
+    return FALSE;
 }
 
 static BOOL VentoyIsLenovoRecovery(CHAR *IsoPath, CHAR *VTLRIPath)
