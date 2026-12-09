@@ -585,6 +585,7 @@ static int ventoy_set_check_result(int ret, const char *msg)
 
 static int ventoy_check_official_device(grub_device_t dev)
 {
+	int i, j;
 	int workaround = 0;
     grub_file_t file;
     grub_uint64_t offset;
@@ -724,10 +725,40 @@ static int ventoy_check_official_device(grub_device_t dev)
     grub_disk_read(disk, 0, 0, 512, mbr);
     grub_disk_close(disk);
 
-    if (grub_memcmp(g_check_mbr_data + 0x1B8, mbr + 0x1B8, 16))
+    if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
     {
-        return ventoy_set_check_result(12, "MBR check failed");
+
+
+    grub_printf("\n========== MBR COMPARISON ==========\n");
+    grub_printf("Expected MBR              Actual MBR\n");
+
+    for (i = 0; i < 512; i += 16)
+    {
+        grub_printf("%03X: ", i);
+
+        // Expected MBR
+        for (j = 0; j < 16; j++)
+        {
+            grub_printf("%02X ", g_check_mbr_data[i + j]);
+        }
+
+        grub_printf(" | ");
+
+        // Actual HDD MBR
+        for (j = 0; j < 16; j++)
+        {
+            grub_printf("%02X ", mbr[i + j]);
+        }
+
+        grub_printf("\n");
     }
+
+    grub_printf("\nMBR check failed! Press any key to continue...\n");
+
+    grub_getkey();
+
+    return ventoy_set_check_result(12, "MBR check failed");
+   }
 
     return ventoy_set_check_result(0, NULL);
 }
