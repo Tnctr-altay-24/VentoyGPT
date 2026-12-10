@@ -577,67 +577,195 @@ out:
     return bRet;
 }
 
-static int GetPhyDiskUUID(const char LogicalDrive, UINT8 *UUID, UINT32 *DiskSig, DISK_EXTENT *DiskExtent)
+
+static int GetPhyDiskUUID(
+    const char LogicalDrive,
+    UINT8 *UUID,
+    UINT32 *DiskSig,
+    DISK_EXTENT *DiskExtent)
 {
     BOOL Ret;
-    DWORD dwSize;
+    DWORD dwSize = 0;
     HANDLE Handle;
+    LARGE_INTEGER FileOffset;
+
     VOLUME_DISK_EXTENTS DiskExtents;
     CHAR PhyPath[128];
+
     UINT8 SectorBuf[512];
 
     Log("GetPhyDiskUUID %C", LogicalDrive);
 
-    sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\%C:", LogicalDrive);
-    Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    sprintf_s(
+        PhyPath,
+        sizeof(PhyPath),
+        "\\\\.\\%C:",
+        LogicalDrive);
+
+    Handle = CreateFileA(
+        PhyPath,
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        0,
+        OPEN_EXISTING,
+        0,
+        0);
+
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
+        Log("Could not open disk <%s>, error:%u",
+            PhyPath, GetLastError());
         return 1;
     }
 
-    Ret = DeviceIoControl(Handle,
+    /* Get physical disk extent */
+    Ret = DeviceIoControl(
+        Handle,
         IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
         NULL,
         0,
         &DiskExtents,
-        (DWORD)(sizeof(DiskExtents)),
-        (LPDWORD)&dwSize,
+        (DWORD)sizeof(DiskExtents),
+        &dwSize,
         NULL);
+
     if (!Ret || DiskExtents.NumberOfDiskExtents == 0)
     {
-        Log("DeviceIoControl IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS failed, error:%u", GetLastError());
+        Log("IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS failed, error:%u",
+            GetLastError());
+
         CloseHandle(Handle);
         return 1;
     }
+
+    memcpy(
+        DiskExtent,
+        DiskExtents.Extents,
+        sizeof(DISK_EXTENT));
+
+    Log("%C: is in PhysicalDrive%d Offset:%llu",
+        LogicalDrive,
+        DiskExtents.Extents[0].DiskNumber,
+        (ULONGLONG)DiskExtents.Extents[0].StartingOffset.QuadPart);
+
     CloseHandle(Handle);
 
-    memcpy(DiskExtent, DiskExtents.Extents, sizeof(DISK_EXTENT));
-    Log("%C: is in PhysicalDrive%d Offset:%llu", LogicalDrive, DiskExtents.Extents[0].DiskNumber,
-        (ULONGLONG)(DiskExtents.Extents[0].StartingOffset.QuadPart));
+    /* Open physical disk */
+    sprintf_s(
+        PhyPath,
+        sizeof(PhyPath),
+        "\\\\.\\PhysicalDrive%d",
+        DiskExtents.Extents[0].DiskNumber);
 
-    sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskExtents.Extents[0].DiskNumber);
-    Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    Handle = CreateFileA(
+        PhyPath,
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        0,
+        OPEN_EXISTING,
+        0,
+        0);
+
     if (Handle == INVALID_HANDLE_VALUE)
     {
-        Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
+        Log("Could not open disk <%s>, error:%u",
+            PhyPath, GetLastError());
         return 1;
     }
 
-    if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL))
+    /* =====================================
+       READ GPT DISK GUID
+       LBA 1 + Offset 0x38 = 0x238
+       Length: 16 bytes
+    ===================================== */
+
+    FileOffset.QuadPart = 0x238;
+
+    if (!SetFilePointerEx(
+            Handle,
+            FileOffset,
+            NULL,
+            FILE_BEGIN))
     {
-        Log("ReadFile failed, dwSize:%u  error:%u", dwSize, GetLastError());
+        Log("GPT GUID seek failed, error:%u", GetLastError());
         CloseHandle(Handle);
         return 1;
     }
 
-    memcpy(UUID, SectorBuf + 0x180, 16);
+    if (!ReadFile(
+            Handle,
+            UUID,
+            16,
+            &dwSize,
+            NULL) || dwSize != 16)
+    {
+        Log("GPT GUID read failed, size:%u error:%u",
+            dwSize, GetLastError());
+
+        CloseHandle(Handle);
+        return 1;
+    }
+
+    /* =====================================
+       READ MBR DISK SIGNATURE
+       Offset: 0x1B8
+       Length: 4 bytes
+    ===================================== */
+
     if (DiskSig)
     {
-        memcpy(DiskSig, SectorBuf + 0x1B8, 4);
+        FileOffset.QuadPart = 0x1B8;
+
+        if (!SetFilePointerEx(
+                Handle,
+                FileOffset,
+                NULL,
+                FILE_BEGIN))
+        {
+            Log("MBR signature seek failed, error:%u",
+                GetLastError());
+
+            CloseHandle(Handle);
+            return 1;
+        }
+
+        if (!ReadFile(
+                Handle,
+                DiskSig,
+                4,
+                &dwSize,
+                NULL) || dwSize != 4)
+        {
+            Log("MBR signature read failed, size:%u error:%u",
+                dwSize, GetLastError());
+
+            CloseHandle(Handle);
+            return 1;
+        }
     }
 
     CloseHandle(Handle);
+
+    /* Debug GUID */
+    Log("GPT GUID:");
+
+    for (UINT32 i = 0; i < 16; i++)
+    {
+        Log("%02x", UUID[i]);
+    }
+
+    Log("\n");
+
+    /* Debug MBR signature */
+    if (DiskSig)
+    {
+        Log("MBR Signature: %02x %02x %02x %02x\n",
+            ((UINT8 *)DiskSig)[0],
+            ((UINT8 *)DiskSig)[1],
+            ((UINT8 *)DiskSig)[2],
+            ((UINT8 *)DiskSig)[3]);
+    }
+
     return 0;
 }
 
