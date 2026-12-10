@@ -728,18 +728,22 @@ static int ventoy_check_official_device(grub_device_t dev)
 	/* MBR DEBUG */
 	grub_printf("\n========== FULL MBR DUMP ==========\n");
 
-		for (i = 0; i < 512; i += 16)
-		{
-    		grub_printf("%03X: ", i);
+	for (i = 0; i < 512; i += 16)
+	{
+    	grub_printf("%03X: ", i);
 
-    		for (j = 0; j < 16; j++)
-        		grub_printf("%02X ", mbr[i + j]);
+    	for (j = 0; j < 16; j++)
+    	{
+        	grub_printf("%02X ", mbr[i + j]);
+    	}
 
-    			if (i == 0x1B0)
-        			grub_printf(" <-- TARGET 0x1B0");
+    	if (i == 0x1B0)
+    	{
+        	grub_printf(" <-- TARGET 0x1B0");
+    	}
 
-    				grub_printf("\n");
-		}
+    	grub_printf("\n");
+	}
 
 	grub_printf("\n========== 0x1B0 - 0x1BF ==========\n");
 
