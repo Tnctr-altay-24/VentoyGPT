@@ -482,7 +482,7 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
     uint8_t mbr[512];
     int fd = -1;
     char diskpath[128];
-    uint8_t check[8] = { 0x00, 0x00, 0x00, 0x00, 0xAD, 0xDE, 0x06, 0x3C };
+    uint8_t check[8] = { 0xAD, 0xDE, 0x06, 0x3C, 0x00, 0x00, 0x00, 0x00 };
     
     memcpy(disk_sig, param->vtoy_reserved + 7, 4);
 
