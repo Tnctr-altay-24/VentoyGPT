@@ -715,46 +715,48 @@ static int ventoy_check_official_device(grub_device_t dev)
 	}
 
 	/* MBR check */
-    disk = grub_disk_open(dev->disk->name);
-    if (!disk)
-    {
-        return ventoy_set_check_result(11, "Disk open failed");
-    }
+	disk = grub_disk_open(dev->disk->name);
+	if (!disk)
+	{
+    	return ventoy_set_check_result(11, "Disk open failed");
+	}
 
-    grub_memset(mbr, 0, 512);
-    grub_disk_read(disk, 0, 0, 512, mbr);
-    grub_disk_close(disk);
+	grub_memset(mbr, 0, 512);
+	grub_disk_read(disk, 0, 0, 512, mbr);
+	grub_disk_close(disk);
 
-    if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
-    {
-    	grub_printf("\n========== MBR COMPARISON ==========\n");
-    	grub_printf("Expected MBR              Actual MBR\n");
+	/* MBR DEBUG */
+	grub_printf("\n========== FULL MBR DUMP ==========\n");
 
-    	for (i = 0; i < 512; i += 16)
-    	{
-        	grub_printf("%03X: ", i);
+		for (i = 0; i < 512; i += 16)
+		{
+    		grub_printf("%03X: ", i);
 
-        	// Expected MBR
-        	for (j = 0; j < 16; j++)
-        	{
-            	grub_printf("%02X ", g_check_mbr_data[i + j]);
-        	}
+    		for (j = 0; j < 16; j++)
+        		grub_printf("%02X ", mbr[i + j]);
 
-        	grub_printf(" | ");
+    			if (i == 0x1B0)
+        			grub_printf(" <-- TARGET 0x1B0");
 
-        	// Actual HDD MBR
-        	for (j = 0; j < 16; j++)
-        	{
-            	grub_printf("%02X ", mbr[i + j]);
-        	}
+    				grub_printf("\n");
+		}
 
-        	grub_printf("\n");
-    	}
+	grub_printf("\n========== 0x1B0 - 0x1BF ==========\n");
 
-		grub_millisleep(10000);
+	for (i = 0x1B0; i < 0x1C0; i++)
+	{
+    	grub_printf("%02X ", mbr[i]);
+	}
 
-		return ventoy_set_check_result(12, "MBR check failed");
-   }
+	grub_printf("\n[DEBUG] Press any key...\n");
+	grub_getkey();
+
+	/* Original MBR comparison */
+	if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
+	{
+    	grub_printf("MBR check failed\n");
+    	return ventoy_set_check_result(12, "MBR check failed");
+	}
 
     return ventoy_set_check_result(0, NULL);
 }
