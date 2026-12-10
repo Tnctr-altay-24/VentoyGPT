@@ -722,19 +722,35 @@ static int ventoy_check_official_device(grub_device_t dev)
 	}
 
 	grub_memset(mbr, 0, 512);
-	grub_disk_read(disk, 0, 0, 512, mbr);
-	grub_disk_close(disk);
 
-	/* MBR DEBUG */
-	grub_printf("\n========== FULL MBR DUMP ==========\n");
+	if (grub_disk_read(disk, 0, 0, 512, mbr))
+	{
+    	grub_disk_close(disk);
+    	return ventoy_set_check_result(11, "MBR read failed");
+	}
+
+	grub_printf("\n");
+	grub_printf("====================================\n");
+	grub_printf("       VENTOY MBR DIAGNOSTIC\n");
+	grub_printf("====================================\n");
+
+	grub_printf("MBR sector size : 512 bytes\n");
+	grub_printf("Disk name       : <%s>\n", disk->name);
+
+	/* 1. Full MBR dump */
+
+	grub_printf("\n====================================\n");
+	grub_printf("FULL MBR BUFFER DUMP\n");
+	grub_printf("====================================\n");
 
 	for (i = 0; i < 512; i += 16)
 	{
-    	grub_printf("%03X: ", i);
+    	grub_printf("%03X: ", (unsigned int)i);
 
     	for (j = 0; j < 16; j++)
     	{
-        	grub_printf("%02X ", mbr[i + j]);
+        	grub_printf("%02X ",
+            	(unsigned int)mbr[i + j]);
     	}
 
     	if (i == 0x1B0)
@@ -743,26 +759,74 @@ static int ventoy_check_official_device(grub_device_t dev)
     	}
 
     	grub_printf("\n");
+
+    	/* Her 8 satirda bir duraklat */
+    	if (((i / 16) + 1) % 8 == 0)
+    	{
+        	grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+        	grub_getkey();
+    	}
 	}
 
-	grub_printf("\n========== 0x1B0 - 0x1BF ==========\n");
+	/* 2. Target area dump */
+
+	grub_printf("\n====================================\n");
+	grub_printf("TARGET MBR AREA: 0x1B0 - 0x1BF\n");
+	grub_printf("====================================\n");
 
 	for (i = 0x1B0; i < 0x1C0; i++)
 	{
-    	grub_printf("%02X ", mbr[i]);
+    	grub_printf("%02X ", (unsigned int)mbr[i]);
 	}
 
-	grub_printf("\n[DEBUG] Press any key...\n");
-	grub_getkey();
+	grub_printf("\n");
+	grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
 
-	/* Original MBR comparison */
+	/* 3. Compare original MBR */
+
+	grub_printf("\n====================================\n");
+	grub_printf("MBR COMPARISON RESULT\n");
+	grub_printf("====================================\n");
+
+	grub_printf("Comparing 16 bytes at offset 0x1B0...\n");
+
+	grub_disk_close(disk);
+
 	if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
 	{
-    	grub_printf("MBR check failed\n");
+    	grub_printf("MBR CHECK FAILED!\n");
+
+    	grub_printf("Expected : ");
+
+    	for (i = 0; i < 16; i++)
+    	{
+        	grub_printf("%02X ",
+            	(unsigned int)g_check_mbr_data[0x1B0 + i]);
+    	}
+
+    	grub_printf("\nActual   : ");
+
+    	for (i = 0; i < 16; i++)
+    	{
+        	grub_printf("%02X ",
+            	(unsigned int)mbr[0x1B0 + i]);
+    	}
+
+    	grub_printf("\n");
+
+    	grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    	grub_getkey();
+
     	return ventoy_set_check_result(12, "MBR check failed");
 	}
 
-    return ventoy_set_check_result(0, NULL);
+	grub_printf("MBR CHECK SUCCESS!\n");
+
+	grub_printf("\nDevam etmek icin ENTER tusuna basin...\n");
+    grub_getkey();
+
+	return ventoy_set_check_result(0, NULL);
 }
 
 static int ventoy_check_ignore_flag(const char *filename, const struct grub_dirhook_info *info, void *data)
