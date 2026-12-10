@@ -2313,7 +2313,7 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
     CHAR PhyPath[128];
     UINT8 SectorBuf[512];
     HANDLE Handle;
-    UINT8 check[8] = { 0x00, 0x00, 0x00, 0x00, 0xAD, 0xDE, 0x06, 0x3C };
+    UINT8 check[8] = { 0xAD, 0xDE, 0x06, 0x3C, 0x00, 0x00, 0x00, 0x00 };
 
     sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskNum);
     Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
