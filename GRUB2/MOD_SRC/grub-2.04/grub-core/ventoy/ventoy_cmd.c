@@ -715,189 +715,250 @@ static int ventoy_check_official_device(grub_device_t dev)
     	grub_device_close(dev2);
 	}
 
-	/* MBR diagnostic variables */	
-	grub_err_t read_result;
+	
+/* ========================================
+   MBR DIAGNOSTIC VARIABLES
+======================================== */
 
-	/* ========================================
-   		1. OPEN DISK
-   	======================================== */
+grub_err_t read_result;
 
-	disk = grub_disk_open(dev->disk->name);
-	if (!disk)
-	{
-    	return ventoy_set_check_result(11, "Disk open failed");
-	}
+/* ========================================
+   1. OPEN DISK
+======================================== */
 
-	/* ========================================
-   		2. INITIALIZE BUFFER
-   	======================================== */
+disk = grub_disk_open(dev->disk->name);
 
-	grub_memset(mbr, 0xCC, sizeof(mbr));
-	grub_printf("\n");
-	grub_printf("====================================\n");
-	grub_printf("       VENTOY MBR DIAGNOSTIC\n");
-	grub_printf("====================================\n");
+if (!disk)
+{
+    return ventoy_set_check_result(11, "Disk open failed");
+}
 
-	grub_printf("MBR sector size : 512 bytes\n");
-	grub_printf("Disk name       : <%s>\n", disk->name);
+/* ========================================
+   2. INITIALIZE BUFFER
+======================================== */
 
-	grub_printf("Buffer address  : %p\n", (void *)mbr);
+grub_memset(mbr, 0xCC, 512);
 
-	grub_printf("\nPress ENTER to continue...\n");
-	grub_getkey();
+grub_printf("\n");
+grub_printf("====================================\n");
+grub_printf("       VENTOY MBR DIAGNOSTIC\n");
+grub_printf("====================================\n");
 
-	/* ========================================
-   		3. READ MBR
-   	======================================== */
+grub_printf("MBR sector size : 512 bytes\n");
+grub_printf("Disk name       : <%s>\n", disk->name);
+grub_printf("Disk pointer    : %p\n", (void *)disk);
+grub_printf("Buffer address  : %p\n", (void *)mbr);
 
-	grub_printf("\nReading MBR sector...\n");
+/* ========================================
+   3. PRINTF FORMAT TEST
+======================================== */
 
-	read_result = grub_disk_read(disk, 0, 0, 512, mbr);
+grub_printf("\n========== PRINTF TEST ==========\n");
 
-	grub_printf("Read result: %d\n", (int)read_result);
+grub_printf("TEST 1: %d\n", 123);
+grub_printf("TEST 2: %x\n", 255);
+grub_printf("TEST 3: %02x\n", 255);
+grub_printf("TEST 4: %c\n", 'A');
+grub_printf("TEST 5: %p\n", (void *)mbr);
 
-	if (read_result)
-	{
-    	grub_disk_close(disk);
+/* ========================================
+   4. BUFFER BEFORE READ
+======================================== */
 
-    	return ventoy_set_check_result(11, "MBR read failed");
-	}
+grub_printf("\n========== BUFFER BEFORE READ ==========\n");
 
-	grub_printf("MBR READ SUCCESS!\n");
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%x ", (unsigned int)mbr[i]);
+}
 
-	/* ========================================
-   		4. BASIC MBR INFORMATION
-   	======================================== */
+grub_printf("\n");
 
-	grub_printf("\n====================================\n");
-	grub_printf("       MBR BASIC INFORMATION\n");
-	grub_printf("====================================\n");
+grub_printf("\nPress ENTER to continue...\n");
+grub_getkey();
 
-	grub_printf("Byte 0   : %02X\n", (unsigned int)mbr[0]);
-	grub_printf("Byte 1   : %02X\n", (unsigned int)mbr[1]);
+/* ========================================
+   5. READ MBR
+======================================== */
 
-	grub_printf("Byte 432 : %02X\n", (unsigned int)mbr[432]);
-	grub_printf("Byte 433 : %02X\n", (unsigned int)mbr[433]);
+grub_printf("\n========== DISK READ TEST ==========\n");
 
-	grub_printf("Byte 510 : %02X\n", (unsigned int)mbr[510]);
-	grub_printf("Byte 511 : %02X\n", (unsigned int)mbr[511]);
+grub_printf("BEFORE grub_disk_read()\n");
 
-	grub_printf("MBR Signature: %02X %02X\n", (unsigned int)mbr[510], (unsigned int)mbr[511]);
+grub_getkey();
 
-	/* ========================================
-   		5. FULL MBR HEX DUMP
-   	======================================== */
+read_result = grub_disk_read(disk, 0, 0, 512, mbr);
 
-	grub_printf("\n====================================\n");
-	grub_printf("       FULL MBR BUFFER DUMP\n");
-	grub_printf("====================================\n");
+grub_printf("\nAFTER grub_disk_read()\n");
 
-	for (i = 0; i < 512; i += 16)
-	{
-    	grub_printf("%03X: ", (unsigned int)i);
+grub_printf("Read result: %d\n", (int)read_result);
 
-    	for (j = 0; j < 16; j++)
-    	{
-        	grub_printf("%02X ", (unsigned int)mbr[i + j]);
-    	}
+if (read_result)
+{
+    grub_printf("\nMBR READ FAILED!\n");
 
-    	if (i == 0x1B0)
-    	{
-        	grub_printf(" <-- TARGET AREA");
-    	}
+    grub_disk_close(disk);
 
-    	grub_printf("\n");
+    return ventoy_set_check_result(11, "MBR read failed");
+}
 
-    	/* Pause every 8 lines */
+grub_printf("\nMBR READ SUCCESS!\n");
 
-    	if (((i / 16) + 1) % 8 == 0)
-    	{
-        	grub_printf("\nPress ENTER to continue...\n");
-        	grub_getkey();
-    	}
-	}
+/* ========================================
+   6. BUFFER AFTER READ
+======================================== */
 
+grub_printf("\n========== BUFFER AFTER READ ==========\n");
 
-	/* ========================================
-   		6. TARGET AREA DUMP
-   	======================================== */
+grub_printf("Buffer address: %p\n", (void *)mbr);
 
-	grub_printf("\n====================================\n");
-	grub_printf("       TARGET AREA 0x1B0 - 0x1BF\n");
-	grub_printf("====================================\n");
+grub_printf("First 16 bytes:\n");
 
-	grub_printf("EXPECTED:\n");
+for (i = 0; i < 16; i++)
+{
+    grub_printf("%x ", (unsigned int)mbr[i]);
+}
 
-	for (i = 0x1B0; i < 0x1C0; i++)
-	{
-    	grub_printf("%02X ", (unsigned int)g_check_mbr_data[i]);
-	}
+grub_printf("\n");
 
-	grub_printf("\n\nACTUAL:\n");
+/* ========================================
+   7. BASIC MBR INFORMATION
+======================================== */
 
-	for (i = 0x1B0; i < 0x1C0; i++)
-	{
-    	grub_printf("%02X ", (unsigned int)mbr[i]);
-	}
+grub_printf("\n====================================\n");
+grub_printf("       MBR BASIC INFORMATION\n");
+grub_printf("====================================\n");
 
-	grub_printf("\n");
+grub_printf("Byte 0   : %x\n", (unsigned int)mbr[0]);
+grub_printf("Byte 1   : %x\n", (unsigned int)mbr[1]);
 
-	grub_printf("\nPress ENTER to continue...\n");
-	grub_getkey();
+grub_printf("Byte 432 : %x\n", (unsigned int)mbr[432]);
+grub_printf("Byte 433 : %x\n", (unsigned int)mbr[433]);
 
+grub_printf("Byte 510 : %x\n", (unsigned int)mbr[510]);
+grub_printf("Byte 511 : %x\n", (unsigned int)mbr[511]);
 
-	/* ========================================
-   		7. BYTE-BY-BYTE COMPARISON
-   	======================================== */
+grub_printf("MBR Signature: %x %x\n",
+    (unsigned int)mbr[510],
+    (unsigned int)mbr[511]);
 
-	grub_printf("\n====================================\n");
-	grub_printf("       MBR COMPARISON RESULT\n");
-	grub_printf("====================================\n");
+/* ========================================
+   8. FULL MBR HEX DUMP
+======================================== */
 
-	grub_printf("Comparing 16 bytes at offset 0x1B0\n");
+grub_printf("\n====================================\n");
+grub_printf("       FULL MBR BUFFER DUMP\n");
+grub_printf("====================================\n");
 
-	for (i = 0; i < 16; i++)
-	{
-    	grub_printf("OFFSET %03X | EXPECTED: %02X | ACTUAL: %02X | %s\n", (unsigned int)(0x1B0 + i),
-        (unsigned int)g_check_mbr_data[0x1B0 + i], (unsigned int)mbr[0x1B0 + i],
+for (i = 0; i < 512; i += 16)
+{
+    grub_printf("%x: ", (unsigned int)i);
+
+    for (j = 0; j < 16; j++)
+    {
+        grub_printf("%x ", (unsigned int)mbr[i + j]);
+    }
+
+    if (i == 0x1B0)
+    {
+        grub_printf(" <-- TARGET AREA");
+    }
+
+    grub_printf("\n");
+
+    /* Pause every 8 lines */
+
+    if (((i / 16) + 1) % 8 == 0)
+    {
+        grub_printf("\nPress ENTER to continue...\n");
+        grub_getkey();
+    }
+}
+
+/* ========================================
+   9. TARGET AREA DUMP
+======================================== */
+
+grub_printf("\n====================================\n");
+grub_printf("       TARGET AREA 0x1B0 - 0x1BF\n");
+grub_printf("====================================\n");
+
+grub_printf("EXPECTED:\n");
+
+for (i = 0x1B0; i < 0x1C0; i++)
+{
+    grub_printf("%x ", (unsigned int)g_check_mbr_data[i]);
+}
+
+grub_printf("\n\nACTUAL:\n");
+
+for (i = 0x1B0; i < 0x1C0; i++)
+{
+    grub_printf("%x ", (unsigned int)mbr[i]);
+}
+
+grub_printf("\n");
+
+grub_printf("\nPress ENTER to continue...\n");
+grub_getkey();
+
+/* ========================================
+   10. BYTE-BY-BYTE COMPARISON
+======================================== */
+
+grub_printf("\n====================================\n");
+grub_printf("       MBR COMPARISON RESULT\n");
+grub_printf("====================================\n");
+
+grub_printf("Comparing 16 bytes at offset 0x1B0\n");
+
+for (i = 0; i < 16; i++)
+{
+    grub_printf(
+        "OFFSET %x | EXPECTED: %x | ACTUAL: %x | %s\n",
+        (unsigned int)(0x1B0 + i),
+        (unsigned int)g_check_mbr_data[0x1B0 + i],
+        (unsigned int)mbr[0x1B0 + i],
         (g_check_mbr_data[0x1B0 + i] == mbr[0x1B0 + i])
             ? "OK"
-            : "MISMATCH");
-	}
+            : "MISMATCH"
+    );
+}
 
-	/* ========================================
-   		8. CLOSE DISK
-   	======================================== */
+/* ========================================
+   11. CLOSE DISK
+======================================== */
 
-	grub_disk_close(disk);
+grub_disk_close(disk);
 
-	/* ========================================
-   		9. FINAL RESULT
-   	======================================== */
+/* ========================================
+   12. FINAL RESULT
+======================================== */
 
-	if (grub_memcmp(g_check_mbr_data + 0x1B0, mbr + 0x1B0, 16))
-	{
-    	grub_printf("\n");
-    	grub_printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-    	grub_printf("       MBR CHECK FAILED\n");
-    	grub_printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+if (grub_memcmp(g_check_mbr_data + 0x1B0,
+                mbr + 0x1B0, 16))
+{
+    grub_printf("\n");
+    grub_printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+    grub_printf("       MBR CHECK FAILED\n");
+    grub_printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
 
-    	grub_printf("\nPress ENTER to continue...\n");
-    	grub_getkey();
+    grub_printf("\nPress ENTER to continue...\n");
+    grub_getkey();
 
-    	return ventoy_set_check_result(12, "MBR check failed");
-	}
+    return ventoy_set_check_result(12, "MBR check failed");
+}
 
+grub_printf("\n");
+grub_printf("====================================\n");
+grub_printf("       MBR CHECK SUCCESS!\n");
+grub_printf("====================================\n");
 
-	grub_printf("\n");
-	grub_printf("====================================\n");
-	grub_printf("       MBR CHECK SUCCESS!\n");
-	grub_printf("====================================\n");
+grub_printf("\nPress ENTER to continue...\n");
+grub_getkey();
 
-	grub_printf("\nPress ENTER to continue...\n");
-	grub_getkey();
+return ventoy_set_check_result(0, NULL);
 
-	return ventoy_set_check_result(0, NULL);
 }
 
 static int ventoy_check_ignore_flag(const char *filename, const struct grub_dirhook_info *info, void *data)
