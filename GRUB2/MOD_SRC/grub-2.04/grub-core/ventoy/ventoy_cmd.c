@@ -3130,12 +3130,17 @@ fail:
     VENTOY_CMD_RETURN(GRUB_ERR_NONE);
 }
 
-int ventoy_get_disk_guid(const char *filename, grub_uint8_t *guid, grub_uint8_t *signature)
+
+int ventoy_get_disk_guid(
+    const char *filename,
+    grub_uint8_t *guid,
+    grub_uint8_t *signature)
 {
     grub_disk_t disk;
     char *device_name;
     char *pos;
     char *pos2;
+    int ret = 1;
 
     device_name = grub_file_get_device_name(filename);
     if (!device_name)
@@ -3144,12 +3149,14 @@ int ventoy_get_disk_guid(const char *filename, grub_uint8_t *guid, grub_uint8_t 
     }
 
     pos = device_name;
+
     if (pos[0] == '(')
     {
         pos++;
     }
 
     pos2 = grub_strstr(pos, ",");
+
     if (!pos2)
     {
         pos2 = grub_strstr(pos, ")");
@@ -3161,19 +3168,38 @@ int ventoy_get_disk_guid(const char *filename, grub_uint8_t *guid, grub_uint8_t 
     }
 
     disk = grub_disk_open(pos);
-    if (disk)
+
+    if (!disk)
     {
-        grub_disk_read(disk, 1, 0x38, 16, guid);
-        grub_disk_read(disk, 0, 0x1b8, 4, signature);
-        grub_disk_close(disk);
-    }
-    else
-    {
-        return 1;
+        goto cleanup;
     }
 
+    grub_memset(guid, 0, 16);
+    grub_memset(signature, 0, 4);
+
+    /* Read GPT Disk GUID: LBA 1 + offset 0x38 */
+    if (grub_disk_read(disk, 1, 0x38, 16, guid))
+    {
+        grub_disk_close(disk);
+        goto cleanup;
+    }
+
+    /* Read MBR Disk Signature: LBA 0 + offset 0x1B8 */
+    if (grub_disk_read(disk, 0, 0x1B8, 4, signature))
+    {
+        grub_disk_close(disk);
+        goto cleanup;
+    }
+
+    grub_disk_close(disk);
+
+    ret = 0;
+
+cleanup:
+
     grub_free(device_name);
-    return 0;
+
+    return ret;
 }
 
 grub_uint32_t ventoy_get_iso_boot_catlog(grub_file_t file)
