@@ -2441,17 +2441,22 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
     CHAR PhyPath[128];
     UINT8 SectorBuf[512];
     HANDLE Handle;
-    UINT8 check[8] = { 0xAD, 0xDE, 0x06, 0x3C, 0x00, 0x00, 0x00, 0x00 };
+    UINT8 check[4] = { 0xAD, 0xDE, 0x06, 0x3C };
 
     sprintf_s(PhyPath, sizeof(PhyPath), "\\\\.\\PhysicalDrive%d", DiskNum);
-    Handle = CreateFileA(PhyPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+
+    Handle = CreateFileA(PhyPath, GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
+        OPEN_EXISTING, 0, 0);
+
     if (Handle == INVALID_HANDLE_VALUE)
     {
         Log("Could not open the disk<%s>, error:%u", PhyPath, GetLastError());
         return FALSE;
     }
 
-    if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL))
+    if (!ReadFile(Handle, SectorBuf, sizeof(SectorBuf), &dwSize, NULL) ||
+        dwSize != sizeof(SectorBuf))
     {
         Log("ReadFile failed, dwSize:%u  error:%u", dwSize, GetLastError());
         CloseHandle(Handle);
@@ -2460,7 +2465,7 @@ static BOOL CheckVentoyDisk(DWORD DiskNum)
 
     CloseHandle(Handle);
 
-    if (memcmp(SectorBuf + 0x1B0, check, 8) == 0)
+    if (memcmp(SectorBuf + 0x1B8, check, 4) == 0)
     {
         return TRUE;
     }
