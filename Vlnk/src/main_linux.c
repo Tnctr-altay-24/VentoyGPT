@@ -65,7 +65,7 @@ static int vtoy_get_disk_guid(const char *diskname, uint8_t *vtguid, uint8_t *vt
     fd = open(devdisk, O_RDONLY);
     if (fd >= 0)
     {
-        lseek(fd, 0x238, SEEK_SET);
+        lseek(fd, 0x38, SEEK_SET);
         read(fd, vtguid, 16);
 
         lseek(fd, 0x1b8, SEEK_SET);
