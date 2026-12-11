@@ -58,18 +58,55 @@ static int vtoy_get_disk_guid(const char *diskname, uint8_t *vtguid, uint8_t *vt
 {
     int i = 0;
     int fd = 0;
+    int ret = 0;
     char devdisk[128] = {0};
+    uint8_t guid180[16] = {0};
+    uint8_t guid238[16] = {0};
 
     snprintf(devdisk, sizeof(devdisk) - 1, "/dev/%s", diskname);
-    
+
     fd = open(devdisk, O_RDONLY);
     if (fd >= 0)
     {
+        /* Read offset 0x180 */
+        lseek(fd, 0x180, SEEK_SET);
+        ret = read(fd, guid180, 16);
+
+        debug("GUID at 0x180 (read=%d): ", ret);
+        for (i = 0; i < 16; i++)
+        {
+            debug("%x ", (unsigned int)guid180[i]);
+        }
+        debug("\n");
+
+        /* Read offset 0x238 */
         lseek(fd, 0x238, SEEK_SET);
-        read(fd, vtguid, 16);
-        
+        ret = read(fd, guid238, 16);
+
+        debug("GUID at 0x238 (read=%d): ", ret);
+        for (i = 0; i < 16; i++)
+        {
+            debug("%x ", (unsigned int)guid238[i]);
+        }
+        debug("\n");
+
+        /* Use 0x238 as original GUID source */
+        grub_memcpy(vtguid, guid238, 16);
+
+        /* Read disk signature */
         lseek(fd, 0x1b8, SEEK_SET);
-        read(fd, vtsig, 4);
+        ret = read(fd, vtsig, 4);
+
+        debug("Disk signature: ");
+        for (i = 0; i < 4; i++)
+        {
+            debug("%x ", (unsigned int)vtsig[i]);
+        }
+        debug("\n");
+
+        debug("Press any key to continue...\n");
+        getkey();
+
         close(fd);
         return 0;
     }
