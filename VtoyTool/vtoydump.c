@@ -411,11 +411,11 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
     uint8_t mbr[512];
     int fd = -1;
     char diskpath[128];
-    uint8_t check[8] = { 0xAD, 0xDE, 0x06, 0x3C, 0x00, 0x00, 0x00, 0x00 };
-    
+
     memcpy(disk_sig, param->vtoy_reserved + 7, 4);
 
-    debug("vlnk disk sig: %02x %02x %02x %02x \n", disk_sig[0], disk_sig[1], disk_sig[2], disk_sig[3]);
+    debug("vlnk disk sig: %02x %02x %02x %02x \n",
+          disk_sig[0], disk_sig[1], disk_sig[2], disk_sig[3]);
 
     cnt = vtoy_find_disk_by_sig(disk_sig, diskname);
     if (cnt == 1)
@@ -428,14 +428,14 @@ static int vtoy_vlnk_printf(ventoy_os_param *param, char *diskname)
             read(fd, mbr, sizeof(mbr));
             close(fd);
 
-            if (memcmp(mbr + 0x1B0, check, 8) == 0)
+            if (memcmp(mbr + 0x1B8, disk_sig, 4) == 0)
             {
                 printf("/dev/%s", diskname);
-                return 0;                
+                return 0;
             }
             else
             {
-                debug("check data failed /dev/%s\n", diskname);
+                debug("MBR disk signature check failed /dev/%s\n", diskname);
             }
         }
     }
