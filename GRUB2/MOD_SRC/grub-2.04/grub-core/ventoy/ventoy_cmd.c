@@ -3256,7 +3256,7 @@ int ventoy_get_disk_guid(const char *filename,
     debug("===============================\n");
 
 	debug("Press any key to continue...\n");
-	getkey();
+    grub_getkey();
 
 	grub_disk_close(disk);
 	grub_free(device_name);
