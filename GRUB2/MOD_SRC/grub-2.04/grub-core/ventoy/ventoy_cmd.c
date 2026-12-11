@@ -3131,16 +3131,18 @@ fail:
 }
 
 
-int ventoy_get_disk_guid(
-    const char *filename,
-    grub_uint8_t *guid,
-    grub_uint8_t *signature)
+int ventoy_get_disk_guid(const char *filename,
+                         grub_uint8_t *guid,
+                         grub_uint8_t *signature)
 {
     grub_disk_t disk;
     char *device_name;
     char *pos;
     char *pos2;
-    int ret = 1;
+    int i;
+
+    grub_uint8_t mbr_data[512];
+    grub_uint8_t gpt_header[92];
 
     device_name = grub_file_get_device_name(filename);
     if (!device_name)
@@ -3171,35 +3173,95 @@ int ventoy_get_disk_guid(
 
     if (!disk)
     {
-        goto cleanup;
+        grub_free(device_name);
+        return 1;
     }
 
-    grub_memset(guid, 0, 16);
-    grub_memset(signature, 0, 4);
+    /*
+     * READ MBR - LBA 0
+     */
+    grub_memset(mbr_data, 0, sizeof(mbr_data));
 
-    /* Read GPT Disk GUID: LBA 1 + offset 0x38 */
-    if (grub_disk_read(disk, 1, 0x38, 16, guid))
+    if (grub_disk_read(disk, 0, 0, 512, mbr_data))
     {
         grub_disk_close(disk);
-        goto cleanup;
+        grub_free(device_name);
+        return 1;
     }
 
-    /* Read MBR Disk Signature: LBA 0 + offset 0x1B8 */
-    if (grub_disk_read(disk, 0, 0x1B8, 4, signature))
+    /* MBR Disk Signature: 0x1B8 */
+    grub_memcpy(signature, &mbr_data[0x1B8], 4);
+
+    debug("========== MBR DEBUG ==========\n");
+
+    debug("MBR Disk Signature: ");
+
+    for (i = 0; i < 4; i++)
+    {
+        debug("%x ", (unsigned int)signature[i]);
+    }
+
+    debug("\n");
+
+    debug("MBR Signature: %x %x\n",
+          (unsigned int)mbr_data[0x1FE],
+          (unsigned int)mbr_data[0x1FF]);
+
+    /*
+     * READ GPT HEADER - LBA 1
+     */
+    grub_memset(gpt_header, 0, sizeof(gpt_header));
+
+    if (grub_disk_read(disk, 1, 0, sizeof(gpt_header), gpt_header))
     {
         grub_disk_close(disk);
-        goto cleanup;
+        grub_free(device_name);
+        return 1;
     }
 
-    grub_disk_close(disk);
+    debug("========== GPT DEBUG ==========\n");
 
-    ret = 0;
+    /* GPT Header Signature */
+    debug("GPT Header Signature: ");
 
-cleanup:
+    for (i = 0; i < 8; i++)
+    {
+        debug("%x ", (unsigned int)gpt_header[i]);
+    }
 
-    grub_free(device_name);
+    debug("\n");
 
-    return ret;
+    /* GPT Disk GUID: Header offset 0x38 */
+    grub_memcpy(guid, &gpt_header[0x38], 16);
+
+    debug("GPT Disk GUID: ");
+
+    for (i = 0; i < 16; i++)
+    {
+        debug("%x ", (unsigned int)guid[i]);
+    }
+
+    debug("\n");
+
+    /* Debug offset 0x180 from LBA 0 */
+    debug("MBR offset 0x180: ");
+
+    for (i = 0; i < 16; i++)
+    {
+        debug("%x ", (unsigned int)mbr_data[0x180 + i]);
+    }
+
+    debug("\n");
+
+    debug("===============================\n");
+
+	debug("Press any key to continue...\n");
+	getkey();
+
+	grub_disk_close(disk);
+	grub_free(device_name);
+
+	return 0;
 }
 
 grub_uint32_t ventoy_get_iso_boot_catlog(grub_file_t file)
